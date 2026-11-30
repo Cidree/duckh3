@@ -41,8 +41,7 @@
 #' library(duckh3)
 #' library(dplyr)
 #'
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #'
 #' ## Base cells and digits (the first row is the cell 88283470a1fffff)
@@ -77,15 +76,14 @@ ddbh3_digits_to_h3 <- function(
   # 0. Handle function-specific errors
   duckspatial:::assert_character_scalar(base_cell, "base_cell")
   duckspatial:::assert_character_scalar(digits, "digits")
-  duckspatial:::assert_character_scalar(h3_format, "h3_format")
+  assert_h3_format(h3_format)
 
   # 1. Build parameters string
   args <- glue::glue("{duckspatial:::sql_ident(base_cell)}::INTEGER, {duckspatial:::sql_ident(digits)}::INTEGER[]")
   built_fun <- switch(
     h3_format,
     "string" = glue::glue("h3_construct_cell_string({args})"),
-    "bigint" = glue::glue("h3_construct_cell({args})"),
-    cli::cli_abort("The {.arg h3_format} is not valid. Valid options: {.val {c('string', 'bigint')}}")
+    "bigint" = glue::glue("h3_construct_cell({args})")
   )
 
   # 2. Pass to template

@@ -31,8 +31,7 @@
 #' library(duckh3)
 #' library(dplyr)
 #'
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #'
 #' ## Load example data
@@ -72,7 +71,7 @@ ddbh3_get_area <- function(
   assert_unit(unit, c("m^2", "km^2", "rads^2"))
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_cell_area({duckspatial:::sql_ident(h3)}, '{unit}')")
+  built_fun <- glue::glue("h3_cell_area({duckspatial:::sql_ident(h3)}, {sql_unit(unit)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -84,7 +83,7 @@ ddbh3_get_area <- function(
     overwrite = overwrite,
     quiet = quiet,
     fun = built_fun,
-    base_fun = glue::glue("h3_cell_area(x, '{unit}')")
+    base_fun = glue::glue("h3_cell_area(x, {sql_unit(unit)})")
   )
 
 }
@@ -121,8 +120,7 @@ ddbh3_get_area <- function(
 #' library(duckh3)
 #' library(dplyr)
 #'
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #'
 #' ## Two pairs of points
@@ -173,7 +171,7 @@ ddbh3_great_circle_distance <- function(
   built_fun <- glue::glue(
     "h3_great_circle_distance(",
     "{duckspatial:::sql_ident(lat_start)}, {duckspatial:::sql_ident(lon_start)}, ",
-    "{duckspatial:::sql_ident(lat_end)}, {duckspatial:::sql_ident(lon_end)}, '{unit}')"
+    "{duckspatial:::sql_ident(lat_end)}, {duckspatial:::sql_ident(lon_end)}, {sql_unit(unit)})"
   )
 
   # 2. Pass to template
@@ -222,8 +220,7 @@ ddbh3_great_circle_distance <- function(
 #' library(duckh3)
 #' library(dplyr)
 #'
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #'
 #' ## Average hexagon area at resolution 8, in km2
@@ -250,7 +247,7 @@ NULL
 
 #' @rdname ddbh3_get_hexagon_avg
 #' @export
-ddbh3_get_hexagon_area_avg <- function(resolution = 8, unit = "m^2", conn = NULL) {
+ddbh3_get_hexagon_area_avg <- function(resolution, unit = "m^2", conn = NULL) {
 
   # 0. Handle function-specific errors
   assert_unit(unit, c("m^2", "km^2"))
@@ -265,7 +262,7 @@ ddbh3_get_hexagon_area_avg <- function(resolution = 8, unit = "m^2", conn = NULL
 
 #' @rdname ddbh3_get_hexagon_avg
 #' @export
-ddbh3_get_hexagon_edge_length_avg <- function(resolution = 8, unit = "m", conn = NULL) {
+ddbh3_get_hexagon_edge_length_avg <- function(resolution, unit = "m", conn = NULL) {
 
   # 0. Handle function-specific errors
   assert_unit(unit, c("m", "km"))

@@ -35,8 +35,7 @@
 #' library(duckh3)
 #' library(dplyr)
 #' 
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #' 
 #' ## Load example data
@@ -105,7 +104,7 @@ NULL
 #' @export
 ddbh3_get_parent <- function(
     x,
-    resolution = 8,
+    resolution,
     h3 = "h3string",
     new_column = "h3parent",
     conn = NULL,
@@ -118,8 +117,7 @@ ddbh3_get_parent <- function(
   
   # 0. Handle function-specific errors
   duckspatial:::assert_character_scalar(h3, "h3")
-  duckspatial:::assert_integer_scalar(resolution, "resolution")
-  duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
+  assert_resolution(resolution)
 
   # 1. Build parameters string
   built_fun <- glue::glue("h3_cell_to_parent({duckspatial:::sql_ident(h3)}, {resolution})")
@@ -147,13 +145,13 @@ ddbh3_get_parent <- function(
 #' @export
 ddbh3_get_children <- function(
     x,
-    resolution = 8,
+    resolution,
     h3 = "h3string",
     new_column = "h3children",
+    nested = FALSE,
     conn = NULL,
     name = NULL,
     mode = NULL,
-    nested = FALSE,
     overwrite = FALSE,
     quiet = FALSE
 ) {
@@ -161,8 +159,7 @@ ddbh3_get_children <- function(
   # 0. Handle function-specific errors
   duckspatial:::assert_logic(nested, "nested")
   duckspatial:::assert_character_scalar(h3, "h3")
-  duckspatial:::assert_integer_scalar(resolution, "resolution")
-  duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
+  assert_resolution(resolution)
 
   # 1. Build parameters string
   if (isTRUE(nested)) {
@@ -194,7 +191,7 @@ ddbh3_get_children <- function(
 #' @export
 ddbh3_get_n_children <- function(
     x,
-    resolution = 8,
+    resolution,
     h3 = "h3string",
     new_column = "h3n_children",
     conn = NULL,
@@ -206,8 +203,7 @@ ddbh3_get_n_children <- function(
   
   # 0. Handle function-specific errors
   duckspatial:::assert_character_scalar(h3, "h3")
-  duckspatial:::assert_integer_scalar(resolution, "resolution")
-  duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
+  assert_resolution(resolution)
 
   # 1. Build parameters string
   built_fun <- glue::glue("h3_cell_to_children_size({duckspatial:::sql_ident(h3)}, {resolution})")
@@ -235,7 +231,7 @@ ddbh3_get_n_children <- function(
 #' @export
 ddbh3_get_center_child <- function(
     x,
-    resolution = 8,
+    resolution,
     h3 = "h3string",
     new_column = "h3center_child",
     conn = NULL,
@@ -247,8 +243,7 @@ ddbh3_get_center_child <- function(
   
   # 0. Handle function-specific errors
   duckspatial:::assert_character_scalar(h3, "h3")
-  duckspatial:::assert_integer_scalar(resolution, "resolution")
-  duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
+  assert_resolution(resolution)
 
   # 1. Build parameters string
   built_fun <- glue::glue("h3_cell_to_center_child({duckspatial:::sql_ident(h3)}, {resolution})")
@@ -297,8 +292,7 @@ ddbh3_get_center_child <- function(
 #' library(duckh3)
 #' library(dplyr)
 #' 
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #' 
 #' ## Load example data
@@ -327,10 +321,10 @@ ddbh3_get_icosahedron_faces <- function(
     x,
     h3 = "h3string",
     new_column = "h3faces",
+    nested = FALSE,
     conn = NULL,
     name = NULL,
     mode = NULL,
-    nested = FALSE,
     overwrite = FALSE,
     quiet = FALSE
 ) {
@@ -390,8 +384,7 @@ ddbh3_get_icosahedron_faces <- function(
 #' library(duckh3)
 #' library(dplyr)
 #' 
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #' 
 #' ## Load example data
@@ -406,7 +399,7 @@ ddbh3_get_icosahedron_faces <- function(
 #' ddbh3_get_child_pos(points_tbl, resolution = 4)
 ddbh3_get_child_pos <- function(
     x,
-    resolution = 8,
+    resolution,
     h3 = "h3string",
     new_column = "h3child_pos",
     conn = NULL,
@@ -419,9 +412,7 @@ ddbh3_get_child_pos <- function(
   
   # 0. Handle function-specific errors
   duckspatial:::assert_character_scalar(h3, "h3")
-  duckspatial:::assert_character_scalar(new_column, "new_column")
-  duckspatial:::assert_integer_scalar(resolution, "resolution")
-  duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
+  assert_resolution(resolution)
 
 
   # 1. Build parameters string
@@ -469,8 +460,7 @@ ddbh3_get_child_pos <- function(
 #' ## Load needed packages
 #' library(duckh3)
 #'
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #'
 #' ## Position of a resolution 8 cell within its resolution 6 parent
@@ -484,8 +474,8 @@ ddbh3_child_pos_to_cell <- function(
     x,
     child_pos = "h3child_pos",
     parent = "h3string",
-    resolution = 8,
-    new_column = "h3children",
+    resolution,
+    new_column = "h3child",
     conn = NULL,
     name = NULL,
     mode = NULL,
@@ -497,9 +487,7 @@ ddbh3_child_pos_to_cell <- function(
   # 0. Handle function-specific errors
   duckspatial:::assert_character_scalar(child_pos, "child_pos")
   duckspatial:::assert_character_scalar(parent, "parent")
-  duckspatial:::assert_character_scalar(new_column, "new_column")
-  duckspatial:::assert_integer_scalar(resolution, "resolution")
-  duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
+  assert_resolution(resolution)
 
 
   # 1. Build parameters string
@@ -553,8 +541,7 @@ ddbh3_child_pos_to_cell <- function(
 #' library(duckh3)
 #' library(dplyr)
 #' 
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #' 
 #' ## Load example data
@@ -581,7 +568,6 @@ ddbh3_get_base_cell_number <- function(
   
   # 0. Handle function-specific errors
   duckspatial:::assert_character_scalar(h3, "h3")
-  duckspatial:::assert_character_scalar(new_column, "new_column")
 
 
   # 1. Build parameters string
@@ -671,8 +657,7 @@ ddbh3_get_base_cell_number <- function(
 #' library(duckh3)
 #' library(dplyr)
 #'
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #'
 #' ## All the children of two cells, plus one extra cell
@@ -731,18 +716,17 @@ ddbh3_compact <- function(
   if (!is.null(by) && (!is.character(by) || length(by) == 0 || anyNA(by))) {
     cli::cli_abort("{.arg by} must be a character vector with column names.")
   }
-  duckspatial:::assert_character_scalar(new_column, "new_column")
   if (tolower(new_column) %in% tolower(by)) {
     cli::cli_abort("{.arg new_column} ({.val {new_column}}) cannot be one of the {.arg by} columns.")
   }
 
   # 1. Vectorized mode: compact the whole vector
-  if (is.null(conn) && (is.character(x) || is.numeric(x))) {
-    get_vectorized_result(x, "x")
-    res <- get_vectorized_result(
-      x, "h3_compact_cells(list_distinct(list(x)))", validate = NULL
-    )
-    return(res[[1]])
+  if (is.null(conn) && is_vector_input(x)) {
+    return(get_vectorized_result(
+      x,
+      function(cells) glue::glue("h3_compact_cells(list_distinct({cells}))"),
+      aggregate = TRUE
+    ))
   }
 
   # 2. Build the aggregation query
@@ -791,7 +775,7 @@ ddbh3_compact <- function(
 ddbh3_uncompact <- function(
     x,
     h3 = "h3string",
-    resolution = 8,
+    resolution,
     new_column = "h3uncompact",
     nested = FALSE,
     conn = NULL,
@@ -804,18 +788,15 @@ ddbh3_uncompact <- function(
   # 0. Handle function-specific errors
   duckspatial:::assert_character_scalar(h3, "h3")
   duckspatial:::assert_logic(nested, "nested")
-  duckspatial:::assert_integer_scalar(resolution, "resolution")
-  duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
+  assert_resolution(resolution)
 
   # 1. Vectorized mode: uncompact the whole vector
-  if (is.null(conn) && (is.character(x) || is.numeric(x))) {
-    get_vectorized_result(x, "x")
-    res <- get_vectorized_result(
+  if (is.null(conn) && is_vector_input(x)) {
+    return(get_vectorized_result(
       x,
-      glue::glue("h3_uncompact_cells(list_distinct(list(x)), {resolution})"),
-      validate = NULL
-    )
-    return(res[[1]])
+      function(cells) glue::glue("h3_uncompact_cells(list_distinct({cells}), {resolution})"),
+      aggregate = TRUE
+    ))
   }
 
   # 2. Build parameters string (a single cell is wrapped in a list)

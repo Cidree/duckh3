@@ -32,7 +32,9 @@
 #'   the H3 cells intersecting each feature, as strings or `UBIGINT`
 #' * `ddbh3_polygons_to_spatial()` / `ddbh3_lines_to_spatial()` return one row
 #'   per (feature, intersecting cell), with the geometry replaced by the H3
-#'   cell hexagon boundary
+#'   cell hexagon boundary. Features without any cell (e.g. a polygon smaller
+#'   than a cell with `containment = "center"`, or an empty geometry) are
+#'   dropped, while `*_to_h3()` keeps them with `NULL` in `new_column`
 #'
 #' Polygons are polyfilled directly with DuckDB's experimental polygon
 #' polyfill using the `overlap` containment mode by default, so boundary
@@ -57,7 +59,7 @@
 #' library(duckspatial)
 #' library(sf)
 #'
-#' ## Setup the default connection with h3 and spatial extensions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #'
 #' ## Build a small polygon and a small line in EPSG:4326
@@ -106,12 +108,12 @@ NULL
 ddbh3_polygons_to_spatial <- function(
     x,
     resolution,
+    containment = "overlap",
     conn = NULL,
     name = NULL,
     mode = NULL,
     overwrite = FALSE,
-    quiet = FALSE,
-    containment = "overlap"
+    quiet = FALSE
 ) {
 
   template_h3_geom_to_spatial(
@@ -137,13 +139,13 @@ ddbh3_polygons_to_spatial <- function(
 ddbh3_lines_to_spatial <- function(
     x,
     resolution,
+    containment = "overlap",
+    buffer_scale = 1,
     conn = NULL,
     name = NULL,
     mode = NULL,
     overwrite = FALSE,
-    quiet = FALSE,
-    containment = "overlap",
-    buffer_scale = 1
+    quiet = FALSE
 ) {
 
   template_h3_geom_to_spatial(
