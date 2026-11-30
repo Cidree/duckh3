@@ -11,12 +11,12 @@ ddbh3_grid_disk(
   k = 1,
   h3 = "h3string",
   new_column = "h3neighbors",
+  nested = FALSE,
+  safe = TRUE,
   conn = NULL,
   name = NULL,
   mode = NULL,
-  nested = FALSE,
   overwrite = FALSE,
-  safe = TRUE,
   quiet = FALSE
 )
 
@@ -24,13 +24,13 @@ ddbh3_grid_disk_distances(
   x,
   k = 1,
   h3 = "h3string",
-  new_column = "h3neighbors",
+  new_column = c("h3neighbors", "h3distance"),
+  nested = FALSE,
+  safe = TRUE,
   conn = NULL,
   name = NULL,
   mode = NULL,
-  nested = FALSE,
   overwrite = FALSE,
-  safe = TRUE,
   quiet = FALSE
 )
 
@@ -39,12 +39,12 @@ ddbh3_grid_ring(
   k = 1,
   h3 = "h3string",
   new_column = "h3neighbors",
+  nested = FALSE,
+  safe = TRUE,
   conn = NULL,
   name = NULL,
   mode = NULL,
-  nested = FALSE,
   overwrite = FALSE,
-  safe = TRUE,
   quiet = FALSE
 )
 ```
@@ -93,7 +93,25 @@ ddbh3_grid_ring(
 - new_column:
 
   Name of the new column to create on the input data. If the input
-  already has a column with this name, it is replaced by the result
+  already has a column with this name, it is replaced by the result. In
+  `ddbh3_grid_disk_distances()`, two names: one for the cells and one
+  for their grid distance to the origin (defaults to
+  `c("h3neighbors", "h3distance")`).
+
+- nested:
+
+  Logical. If `TRUE`, the result is returned as a list column (one row
+  per input row). If `FALSE` (default), the list is unnested so each
+  element occupies its own row (rows with an empty result are dropped).
+  Ignored in vectorized mode, which always returns a list with one
+  element per input index.
+
+- safe:
+
+  Logical. If `TRUE` (default), uses the safe algorithm, which correctly
+  handles pentagons. If `FALSE`, uses the faster unsafe algorithm, which
+  returns no cells when it hits a pentagon (so, with `nested = FALSE`,
+  those rows are dropped).
 
 - conn:
 
@@ -124,25 +142,15 @@ ddbh3_grid_ring(
   [`ddbs_options`](https://cidree.github.io/duckspatial/reference/ddbs_options.html)`(mode = "...")`
   or per-function via this argument. Per-function overrides global
   setting. It only applies when the output has a geometry column, and is
-  ignored otherwise.
-
-- nested:
-
-  Logical. If `TRUE`, the result is returned as a list column (one row
-  per input row). If `FALSE` (default), the list is unnested so each
-  element occupies its own row.
+  ignored otherwise. In vectorized mode, `*_to_spatial()` and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  return a `duckspatial_df` (`"duckspatial"`) or an `sf` (`"sf"`) with
+  the indexes and their geometry.
 
 - overwrite:
 
   Boolean. whether to overwrite the existing table if it exists.
   Defaults to `FALSE`. This argument is ignored when `name` is `NULL`.
-
-- safe:
-
-  Logical. If `TRUE` (default), uses the safe algorithm, which correctly
-  handles pentagons. If `FALSE`, uses the faster unsafe algorithm, which
-  returns no cells when it hits a pentagon (so, with `nested = FALSE`,
-  those rows are dropped).
 
 - quiet:
 
@@ -182,6 +190,11 @@ One of the following, depending on the inputs:
   and `conn = NULL`, the function operates in vectorized mode, returning
   a vector (or a list, for functions returning several cells per index)
   of the same length as `x`. Not every function has a vectorized mode.
+  The `*_to_spatial()` functions and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  follow `mode` instead: a `duckspatial_df` (`mode = "duckspatial"`) or
+  an `sf` (`mode = "sf"`), both with the indexes and their geometry in
+  EPSG:4326, one row per element of `x`.
 
 ## Details
 
@@ -193,9 +206,11 @@ cells:
   `k`).
 
 - **`ddbh3_grid_disk_distances()`**: Returns the same cells as
-  `ddbh3_grid_disk()`, computed with the distance-aware variant of the
-  algorithm (the cells are ordered by distance to the origin, from 0 to
-  `k`).
+  `ddbh3_grid_disk()`, ordered by distance to the origin, plus a second
+  column with the grid distance (0 to `k`) of each cell. With
+  `nested = TRUE`, both columns are lists. In vectorized mode, it
+  returns one list per input cell with `k + 1` elements: the cells at
+  distance 0, 1, ..., `k`.
 
 - **`ddbh3_grid_ring()`**: Returns only the exact hollow ring of H3
   cells located at the specific distance `k` from the origin cell,
@@ -229,23 +244,35 @@ ddbh3_grid_disk(points_tbl, k = 1)
 #> 10     2     2  29.2  61.9 C        864221ac7ffffff 864221ad7ffffff
 #> # ℹ more rows
 
-# Same cells, computed with the distance-aware algorithm
+# Same cells, with their grid distance to the origin
 ddbh3_grid_disk_distances(points_tbl, k = 1)
-#> # A query:  ?? x 7
+#> # A query:  ?? x 8
 #> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
-#>        X    id   lat   lon category h3string        h3neighbors    
-#>    <int> <int> <dbl> <dbl> <chr>    <chr>           <chr>          
-#>  1     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dcc7ffffff
-#>  2     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dcf7ffffff
-#>  3     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dcd7ffffff
-#>  4     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dcdfffffff
-#>  5     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dccfffffff
-#>  6     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dcefffffff
-#>  7     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dce7ffffff
-#>  8     2     2  29.2  61.9 C        864221ac7ffffff 864221ac7ffffff
-#>  9     2     2  29.2  61.9 C        864221ac7ffffff 864221af7ffffff
-#> 10     2     2  29.2  61.9 C        864221ac7ffffff 864221ad7ffffff
+#>        X    id   lat   lon category h3string        h3neighbors     h3distance
+#>    <int> <int> <dbl> <dbl> <chr>    <chr>           <chr>                <int>
+#>  1     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dcc7ffffff          0
+#>  2     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dcf7ffffff          1
+#>  3     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dcd7ffffff          1
+#>  4     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dcdfffffff          1
+#>  5     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dccfffffff          1
+#>  6     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dcefffffff          1
+#>  7     1     1 -43.1  16.2 B        86d02dcc7ffffff 86d02dce7ffffff          1
+#>  8     2     2  29.2  61.9 C        864221ac7ffffff 864221ac7ffffff          0
+#>  9     2     2  29.2  61.9 C        864221ac7ffffff 864221af7ffffff          1
+#> 10     2     2  29.2  61.9 C        864221ac7ffffff 864221ad7ffffff          1
 #> # ℹ more rows
+
+# Vectorized mode: one list of cells per distance
+ddbh3_grid_disk_distances("8928308280fffff", k = 1)
+#> [[1]]
+#> [[1]][[1]]
+#> [1] "8928308280fffff"
+#> 
+#> [[1]][[2]]
+#> [1] "8928308280bffff" "89283082873ffff" "89283082877ffff" "8928308283bffff"
+#> [5] "89283082807ffff" "89283082803ffff"
+#> 
+#> 
 
 # Only the cells at exactly k = 2 steps (hollow ring), nested
 ddbh3_grid_ring(points_tbl, k = 2, nested = TRUE)

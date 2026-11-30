@@ -46,12 +46,13 @@ pak::pak("Cidree/duckh3")
 ## Setting up a connection
 
 Every {duckh3} function runs inside a DuckDB connection with the `h3`
-and `spatial` extensions loaded. Before using the package, create the
-**default connection** with
-[`ddbh3_default_conn()`](https://cidree.github.io/duckh3/reference/ddbh3_default_conn.md).
-It installs and loads the extensions (the first time it downloads them),
-registers the {duckh3} SQL macros, and stores the connection so other
-functions can find it:
+and `spatial` extensions loaded. If you don’t pass a connection,
+{duckh3} uses the **default connection**, and creates it the first time
+it is needed. You can also set it up yourself with
+[`ddbh3_default_conn()`](https://cidree.github.io/duckh3/reference/ddbh3_default_conn.md),
+for example to limit the number of threads. It installs and loads the
+extensions (the first time it downloads them), registers the {duckh3}
+SQL macros, and stores the connection so other functions can find it:
 
 ``` r
 

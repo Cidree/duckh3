@@ -22,7 +22,7 @@ ddbh3_compact(
 ddbh3_uncompact(
   x,
   h3 = "h3string",
-  resolution = 8,
+  resolution,
   new_column = "h3uncompact",
   nested = FALSE,
   conn = NULL,
@@ -133,7 +133,10 @@ ddbh3_uncompact(
   [`ddbs_options`](https://cidree.github.io/duckspatial/reference/ddbs_options.html)`(mode = "...")`
   or per-function via this argument. Per-function overrides global
   setting. It only applies when the output has a geometry column, and is
-  ignored otherwise.
+  ignored otherwise. In vectorized mode, `*_to_spatial()` and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  return a `duckspatial_df` (`"duckspatial"`) or an `sf` (`"sf"`) with
+  the indexes and their geometry.
 
 ## Value
 
@@ -201,8 +204,7 @@ library(dplyr)
 #> 
 #>     intersect, setdiff, setequal, union
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## All the children of two cells, plus one extra cell

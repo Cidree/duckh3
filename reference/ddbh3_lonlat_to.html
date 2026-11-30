@@ -160,7 +160,7 @@ representations at a specified resolution, with different output formats</p>
 <span>  <span class="va">x</span>,</span>
 <span>  lon <span class="op">=</span> <span class="st">"lon"</span>,</span>
 <span>  lat <span class="op">=</span> <span class="st">"lat"</span>,</span>
-<span>  resolution <span class="op">=</span> <span class="fl">8</span>,</span>
+<span>  <span class="va">resolution</span>,</span>
 <span>  conn <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  name <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  mode <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -172,7 +172,7 @@ representations at a specified resolution, with different output formats</p>
 <span>  <span class="va">x</span>,</span>
 <span>  lon <span class="op">=</span> <span class="st">"lon"</span>,</span>
 <span>  lat <span class="op">=</span> <span class="st">"lat"</span>,</span>
-<span>  resolution <span class="op">=</span> <span class="fl">8</span>,</span>
+<span>  <span class="va">resolution</span>,</span>
 <span>  new_column <span class="op">=</span> <span class="st">"h3string"</span>,</span>
 <span>  h3_format <span class="op">=</span> <span class="st">"string"</span>,</span>
 <span>  conn <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -220,7 +220,9 @@ representations at a specified resolution, with different output formats</p>
 
 <dt id="arg-resolution">resolution<a class="anchor" aria-label="anchor" href="#arg-resolution"></a></dt>
 <dd><p>A number specifying the resolution level of the H3
-string (between 0 and 15)</p></dd>
+cells (between 0 and 15). For hierarchy functions it is relative to the
+input cells: it must be coarser than (for parents) or finer than (for
+children) the resolution of each cell, otherwise the result is <code>NA</code> (or empty).</p></dd>
 
 
 <dt id="arg-conn">conn<a class="anchor" aria-label="anchor" href="#arg-conn"></a></dt>
@@ -243,7 +245,10 @@ result is returned as described in the Value section.</p></dd>
 </ul><p>Can be set globally via <code><a href="https://cidree.github.io/duckspatial/reference/ddbs_options.html" class="external-link">ddbs_options</a>(mode = "...")</code> or
 per-function via this argument. Per-function overrides global setting.
 It only applies when the output has a geometry column, and is ignored
-otherwise.</p></dd>
+otherwise.
+In vectorized mode, <code>*_to_spatial()</code> and <code><a href="ddbh3_h3_to.html">ddbh3_h3_to_points()</a></code> return a
+<code>duckspatial_df</code> (<code>"duckspatial"</code>) or an <code>sf</code> (<code>"sf"</code>) with the indexes
+and their geometry.</p></dd>
 
 
 <dt id="arg-overwrite">overwrite<a class="anchor" aria-label="anchor" href="#arg-overwrite"></a></dt>
@@ -289,7 +294,11 @@ and <code>TRUE</code> is returned invisibly.</p></dd>
 <dd><p>If <code>x</code> is a vector of indexes (character, or <code><a href="https://bit64.r-lib.org/reference/bit64-package.html" class="external-link">bit64::integer64</a></code>)
 and <code>conn = NULL</code>, the function operates in vectorized mode, returning a
 vector (or a list, for functions returning several cells per index) of the
-same length as <code>x</code>. Not every function has a vectorized mode.</p></dd>
+same length as <code>x</code>. Not every function has a vectorized mode. The
+<code>*_to_spatial()</code> functions and <code><a href="ddbh3_h3_to.html">ddbh3_h3_to_points()</a></code> follow <code>mode</code>
+instead: a <code>duckspatial_df</code> (<code>mode = "duckspatial"</code>) or an <code>sf</code>
+(<code>mode = "sf"</code>), both with the indexes and their geometry in
+EPSG:4326, one row per element of <code>x</code>.</p></dd>
 
 
 </dl></div>
@@ -310,8 +319,7 @@ or as unsigned 64-bit integers (<code>UBIGINT</code>)</p></li>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://cidree.github.io/duckspatial/" class="external-link">duckspatial</a></span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co">## Setup the default connection with h3 and spatial extensions</span></span></span>
-<span class="r-in"><span><span class="co">## This is a mandatory step to use duckh3 functions</span></span></span>
+<span class="r-in"><span><span class="co">## Optional: set up the default connection (e.g. to limit the threads)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="ddbh3_default_conn.html">ddbh3_default_conn</a></span><span class="op">(</span>threads <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co">## Load example data</span></span></span>
@@ -322,7 +330,7 @@ or as unsigned 64-bit integers (<code>UBIGINT</code>)</p></li>
 <span class="r-in"><span><span class="co">## Create a connection with spatial and h3 extensions</span></span></span>
 <span class="r-in"><span><span class="va">conn</span> <span class="op">&lt;-</span> <span class="fu"><a href="ddbh3_create_conn.html">ddbh3_create_conn</a></span><span class="op">(</span>threads <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> duckdb keeps downloaded extensions and secrets in a temporary directory:</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #0000BB;">ℹ</span> /tmp/Rtmp9LrnMp/duckdb</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #0000BB;">ℹ</span> /tmp/Rtmp8fUTqw/duckdb</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> This is removed when the R session ends.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">•</span> Extensions are re-downloaded each session.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">•</span> Secrets are lost.</span>
@@ -338,9 +346,10 @@ or as unsigned 64-bit integers (<code>UBIGINT</code>)</p></li>
 <span class="r-in"><span>  resolution <span class="op">=</span> <span class="fl">5</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co">## Add h3 UBIGINT as a new column (res 8 by default)</span></span></span>
+<span class="r-in"><span><span class="co">## Add h3 UBIGINT as a new column (res 8)</span></span></span>
 <span class="r-in"><span><span class="va">points_bigint_8_tbl</span> <span class="op">&lt;-</span> <span class="fu">ddbh3_lonlat_to_h3</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">points_tbl</span>,</span></span>
+<span class="r-in"><span>  resolution <span class="op">=</span> <span class="fl">8</span>,</span></span>
 <span class="r-in"><span>  new_column <span class="op">=</span> <span class="st">"h3bigint"</span>,</span></span>
 <span class="r-in"><span>  h3_format  <span class="op">=</span> <span class="st">"bigint"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
@@ -374,6 +383,7 @@ or as unsigned 64-bit integers (<code>UBIGINT</code>)</p></li>
 <span class="r-in"><span><span class="co">## Create a new table in the connection</span></span></span>
 <span class="r-in"><span><span class="fu">ddbh3_lonlat_to_h3</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">points_tbl</span>,</span></span>
+<span class="r-in"><span>  resolution <span class="op">=</span> <span class="fl">8</span>,</span></span>
 <span class="r-in"><span>  conn <span class="op">=</span> <span class="va">conn</span>,</span></span>
 <span class="r-in"><span>  name <span class="op">=</span> <span class="st">"points_strings_8"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
@@ -397,6 +407,7 @@ or as unsigned 64-bit integers (<code>UBIGINT</code>)</p></li>
 <span class="r-in"><span><span class="co">## Create a new table in the connection</span></span></span>
 <span class="r-in"><span><span class="fu">ddbh3_lonlat_to_spatial</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">points_tbl</span>,</span></span>
+<span class="r-in"><span>  resolution <span class="op">=</span> <span class="fl">8</span>,</span></span>
 <span class="r-in"><span>  conn <span class="op">=</span> <span class="va">conn</span>,</span></span>
 <span class="r-in"><span>  name <span class="op">=</span> <span class="st">"points_strings_spatial"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>

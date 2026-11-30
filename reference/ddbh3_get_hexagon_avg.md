@@ -6,9 +6,9 @@ more resolutions
 ## Usage
 
 ``` r
-ddbh3_get_hexagon_area_avg(resolution = 8, unit = "m^2", conn = NULL)
+ddbh3_get_hexagon_area_avg(resolution, unit = "m^2", conn = NULL)
 
-ddbh3_get_hexagon_edge_length_avg(resolution = 8, unit = "m", conn = NULL)
+ddbh3_get_hexagon_edge_length_avg(resolution, unit = "m", conn = NULL)
 ```
 
 ## Arguments
@@ -57,8 +57,7 @@ with a column of resolutions.
 library(duckh3)
 library(dplyr)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Average hexagon area at resolution 8, in km2

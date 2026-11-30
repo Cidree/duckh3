@@ -10,8 +10,8 @@ ddbh3_child_pos_to_cell(
   x,
   child_pos = "h3child_pos",
   parent = "h3string",
-  resolution = 8,
-  new_column = "h3children",
+  resolution,
+  new_column = "h3child",
   conn = NULL,
   name = NULL,
   mode = NULL,
@@ -63,8 +63,10 @@ ddbh3_child_pos_to_cell(
 
 - resolution:
 
-  A number specifying the resolution level of the H3 string (between 0
-  and 15)
+  A number specifying the resolution level of the H3 cells (between 0
+  and 15). For hierarchy functions it is relative to the input cells: it
+  must be coarser than (for parents) or finer than (for children) the
+  resolution of each cell, otherwise the result is `NA` (or empty).
 
 - new_column:
 
@@ -100,7 +102,10 @@ ddbh3_child_pos_to_cell(
   [`ddbs_options`](https://cidree.github.io/duckspatial/reference/ddbs_options.html)`(mode = "...")`
   or per-function via this argument. Per-function overrides global
   setting. It only applies when the output has a geometry column, and is
-  ignored otherwise.
+  ignored otherwise. In vectorized mode, `*_to_spatial()` and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  return a `duckspatial_df` (`"duckspatial"`) or an `sf` (`"sf"`) with
+  the indexes and their geometry.
 
 - overwrite:
 
@@ -145,6 +150,11 @@ One of the following, depending on the inputs:
   and `conn = NULL`, the function operates in vectorized mode, returning
   a vector (or a list, for functions returning several cells per index)
   of the same length as `x`. Not every function has a vectorized mode.
+  The `*_to_spatial()` functions and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  follow `mode` instead: a `duckspatial_df` (`mode = "duckspatial"`) or
+  an `sf` (`mode = "sf"`), both with the indexes and their geometry in
+  EPSG:4326, one row per element of `x`.
 
 ## Examples
 
@@ -152,11 +162,10 @@ One of the following, depending on the inputs:
 ## Load needed packages
 library(duckh3)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmp9LrnMp/duckdb
+#> ℹ /tmp/Rtmp8fUTqw/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -173,7 +182,7 @@ cells_tbl <- data.frame(h3string = "88283470a1fffff") |>
 ddbh3_child_pos_to_cell(cells_tbl, parent = "h3parent", resolution = 8)
 #> # A query:  ?? x 4
 #> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
-#>   h3string        h3child_pos h3parent        h3children     
+#>   h3string        h3child_pos h3parent        h3child        
 #>   <chr>               <int64> <chr>           <chr>          
 #> 1 88283470a1fffff          14 86283470fffffff 88283470a1fffff
 ```

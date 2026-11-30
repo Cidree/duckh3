@@ -10,7 +10,7 @@ or unsigned 64-bit integers (`UBIGINT`) at a specified resolution:
 ``` r
 ddbh3_get_parent(
   x,
-  resolution = 8,
+  resolution,
   h3 = "h3string",
   new_column = "h3parent",
   conn = NULL,
@@ -22,20 +22,20 @@ ddbh3_get_parent(
 
 ddbh3_get_children(
   x,
-  resolution = 8,
+  resolution,
   h3 = "h3string",
   new_column = "h3children",
+  nested = FALSE,
   conn = NULL,
   name = NULL,
   mode = NULL,
-  nested = FALSE,
   overwrite = FALSE,
   quiet = FALSE
 )
 
 ddbh3_get_n_children(
   x,
-  resolution = 8,
+  resolution,
   h3 = "h3string",
   new_column = "h3n_children",
   conn = NULL,
@@ -47,7 +47,7 @@ ddbh3_get_n_children(
 
 ddbh3_get_center_child(
   x,
-  resolution = 8,
+  resolution,
   h3 = "h3string",
   new_column = "h3center_child",
   conn = NULL,
@@ -91,8 +91,10 @@ ddbh3_get_center_child(
 
 - resolution:
 
-  A number specifying the resolution level of the H3 string (between 0
-  and 15)
+  A number specifying the resolution level of the H3 cells (between 0
+  and 15). For hierarchy functions it is relative to the input cells: it
+  must be coarser than (for parents) or finer than (for children) the
+  resolution of each cell, otherwise the result is `NA` (or empty).
 
 - h3:
 
@@ -133,7 +135,10 @@ ddbh3_get_center_child(
   [`ddbs_options`](https://cidree.github.io/duckspatial/reference/ddbs_options.html)`(mode = "...")`
   or per-function via this argument. Per-function overrides global
   setting. It only applies when the output has a geometry column, and is
-  ignored otherwise.
+  ignored otherwise. In vectorized mode, `*_to_spatial()` and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  return a `duckspatial_df` (`"duckspatial"`) or an `sf` (`"sf"`) with
+  the indexes and their geometry.
 
 - overwrite:
 
@@ -149,7 +154,9 @@ ddbh3_get_center_child(
 
   Logical. If `TRUE`, the result is returned as a list column (one row
   per input row). If `FALSE` (default), the list is unnested so each
-  element occupies its own row.
+  element occupies its own row (rows with an empty result are dropped).
+  Ignored in vectorized mode, which always returns a list with one
+  element per input index.
 
 ## Value
 
@@ -184,6 +191,11 @@ One of the following, depending on the inputs:
   and `conn = NULL`, the function operates in vectorized mode, returning
   a vector (or a list, for functions returning several cells per index)
   of the same length as `x`. Not every function has a vectorized mode.
+  The `*_to_spatial()` functions and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  follow `mode` instead: a `duckspatial_df` (`mode = "duckspatial"`) or
+  an `sf` (`mode = "sf"`), both with the indexes and their geometry in
+  EPSG:4326, one row per element of `x`.
 
 ## Details
 
@@ -207,8 +219,7 @@ The four functions differ in the type of related cell they retrieve:
 library(duckh3)
 library(dplyr)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Load example data

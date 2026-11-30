@@ -70,7 +70,9 @@ ddbh3_grid_path_cells(
 
   Logical. If `TRUE`, the result is returned as a list column (one row
   per input row). If `FALSE` (default), the list is unnested so each
-  element occupies its own row.
+  element occupies its own row (rows with an empty result are dropped).
+  Ignored in vectorized mode, which always returns a list with one
+  element per input index.
 
 - conn:
 
@@ -101,7 +103,10 @@ ddbh3_grid_path_cells(
   [`ddbs_options`](https://cidree.github.io/duckspatial/reference/ddbs_options.html)`(mode = "...")`
   or per-function via this argument. Per-function overrides global
   setting. It only applies when the output has a geometry column, and is
-  ignored otherwise.
+  ignored otherwise. In vectorized mode, `*_to_spatial()` and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  return a `duckspatial_df` (`"duckspatial"`) or an `sf` (`"sf"`) with
+  the indexes and their geometry.
 
 - overwrite:
 
@@ -146,6 +151,11 @@ One of the following, depending on the inputs:
   and `conn = NULL`, the function operates in vectorized mode, returning
   a vector (or a list, for functions returning several cells per index)
   of the same length as `x`. Not every function has a vectorized mode.
+  The `*_to_spatial()` functions and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  follow `mode` instead: a `duckspatial_df` (`mode = "duckspatial"`) or
+  an `sf` (`mode = "sf"`), both with the indexes and their geometry in
+  EPSG:4326, one row per element of `x`.
 
 ## Examples
 

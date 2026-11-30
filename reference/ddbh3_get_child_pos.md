@@ -10,7 +10,7 @@ cell.
 ``` r
 ddbh3_get_child_pos(
   x,
-  resolution = 8,
+  resolution,
   h3 = "h3string",
   new_column = "h3child_pos",
   conn = NULL,
@@ -54,8 +54,10 @@ ddbh3_get_child_pos(
 
 - resolution:
 
-  A number specifying the resolution level of the H3 string (between 0
-  and 15)
+  A number specifying the resolution level of the H3 cells (between 0
+  and 15). For hierarchy functions it is relative to the input cells: it
+  must be coarser than (for parents) or finer than (for children) the
+  resolution of each cell, otherwise the result is `NA` (or empty).
 
 - h3:
 
@@ -96,7 +98,10 @@ ddbh3_get_child_pos(
   [`ddbs_options`](https://cidree.github.io/duckspatial/reference/ddbs_options.html)`(mode = "...")`
   or per-function via this argument. Per-function overrides global
   setting. It only applies when the output has a geometry column, and is
-  ignored otherwise.
+  ignored otherwise. In vectorized mode, `*_to_spatial()` and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  return a `duckspatial_df` (`"duckspatial"`) or an `sf` (`"sf"`) with
+  the indexes and their geometry.
 
 - overwrite:
 
@@ -141,6 +146,11 @@ One of the following, depending on the inputs:
   and `conn = NULL`, the function operates in vectorized mode, returning
   a vector (or a list, for functions returning several cells per index)
   of the same length as `x`. Not every function has a vectorized mode.
+  The `*_to_spatial()` functions and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  follow `mode` instead: a `duckspatial_df` (`mode = "duckspatial"`) or
+  an `sf` (`mode = "sf"`), both with the indexes and their geometry in
+  EPSG:4326, one row per element of `x`.
 
 ## Examples
 
@@ -149,8 +159,7 @@ One of the following, depending on the inputs:
 library(duckh3)
 library(dplyr)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Load example data

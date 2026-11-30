@@ -11,24 +11,24 @@ LINESTRING/MULTILINESTRING geometries
 ddbh3_polygons_to_spatial(
   x,
   resolution,
+  containment = "overlap",
   conn = NULL,
   name = NULL,
   mode = NULL,
   overwrite = FALSE,
-  quiet = FALSE,
-  containment = "overlap"
+  quiet = FALSE
 )
 
 ddbh3_lines_to_spatial(
   x,
   resolution,
+  containment = "overlap",
+  buffer_scale = 1,
   conn = NULL,
   name = NULL,
   mode = NULL,
   overwrite = FALSE,
-  quiet = FALSE,
-  containment = "overlap",
-  buffer_scale = 1
+  quiet = FALSE
 )
 
 ddbh3_polygons_to_h3(
@@ -92,8 +92,16 @@ ddbh3_lines_to_h3(
 
 - resolution:
 
-  A number specifying the resolution level of the H3 string (between 0
-  and 15)
+  A number specifying the resolution level of the H3 cells (between 0
+  and 15). For hierarchy functions it is relative to the input cells: it
+  must be coarser than (for parents) or finer than (for children) the
+  resolution of each cell, otherwise the result is `NA` (or empty).
+
+- containment:
+
+  Character. Polyfill containment mode: `"overlap"` (default), `"full"`,
+  `"center"`, or `"overlap_bbox"`. See the DuckDB H3 extension
+  documentation for details on each mode.
 
 - conn:
 
@@ -124,7 +132,10 @@ ddbh3_lines_to_h3(
   [`ddbs_options`](https://cidree.github.io/duckspatial/reference/ddbs_options.html)`(mode = "...")`
   or per-function via this argument. Per-function overrides global
   setting. It only applies when the output has a geometry column, and is
-  ignored otherwise.
+  ignored otherwise. In vectorized mode, `*_to_spatial()` and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  return a `duckspatial_df` (`"duckspatial"`) or an `sf` (`"sf"`) with
+  the indexes and their geometry.
 
 - overwrite:
 
@@ -135,12 +146,6 @@ ddbh3_lines_to_h3(
 
   A logical value. If `TRUE`, suppresses any informational messages.
   Defaults to `FALSE`.
-
-- containment:
-
-  Character. Polyfill containment mode: `"overlap"` (default), `"full"`,
-  `"center"`, or `"overlap_bbox"`. See the DuckDB H3 extension
-  documentation for details on each mode.
 
 - buffer_scale:
 
@@ -195,6 +200,11 @@ One of the following, depending on the inputs:
   and `conn = NULL`, the function operates in vectorized mode, returning
   a vector (or a list, for functions returning several cells per index)
   of the same length as `x`. Not every function has a vectorized mode.
+  The `*_to_spatial()` functions and
+  [`ddbh3_h3_to_points()`](https://cidree.github.io/duckh3/reference/ddbh3_h3_to.md)
+  follow `mode` instead: a `duckspatial_df` (`mode = "duckspatial"`) or
+  an `sf` (`mode = "sf"`), both with the indexes and their geometry in
+  EPSG:4326, one row per element of `x`.
 
 ## Details
 
@@ -206,7 +216,10 @@ format:
 
 - `ddbh3_polygons_to_spatial()` / `ddbh3_lines_to_spatial()` return one
   row per (feature, intersecting cell), with the geometry replaced by
-  the H3 cell hexagon boundary
+  the H3 cell hexagon boundary. Features without any cell (e.g. a
+  polygon smaller than a cell with `containment = "center"`, or an empty
+  geometry) are dropped, while `*_to_h3()` keeps them with `NULL` in
+  `new_column`
 
 Polygons are polyfilled directly with DuckDB's experimental polygon
 polyfill using the `overlap` containment mode by default, so boundary
@@ -229,7 +242,7 @@ library(duckspatial)
 library(sf)
 #> Linking to GEOS 3.14.1, GDAL 3.12.2, PROJ 9.7.1; sf_use_s2() is TRUE
 
-## Setup the default connection with h3 and spatial extensions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Build a small polygon and a small line in EPSG:4326

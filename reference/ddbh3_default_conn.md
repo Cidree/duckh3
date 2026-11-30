@@ -27,7 +27,7 @@ ddbh3_default_conn(create = TRUE, upgrade_h3 = FALSE, ...)
   [`duckspatial::ddbs_create_conn()`](https://cidree.github.io/duckspatial/reference/ddbs_create_conn.html)
   (e.g. `threads`). If a default connection already exists, `threads`
   and `memory_limit_gb` are applied to it, and the rest are ignored with
-  a warning.
+  a warning. `bigint` is always ignored (with a warning).
 
 ## Value
 
@@ -39,7 +39,8 @@ The default connection is shared with `duckspatial` (it is stored in
 `options("duckspatial_conn")`). It always uses `bigint = "integer64"`,
 so H3 indexes stored as `UBIGINT` are not rounded: if `duckspatial`
 already created a default connection with `bigint = "numeric"`, it is
-replaced with a warning.
+replaced with a warning. The old connection is not closed, so lazy
+tables that use it keep working.
 
 ## Examples
 

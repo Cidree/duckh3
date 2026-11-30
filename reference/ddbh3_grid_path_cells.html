@@ -216,7 +216,9 @@ Defaults to <code>"h3path"</code>.</p></dd>
 <dt id="arg-nested">nested<a class="anchor" aria-label="anchor" href="#arg-nested"></a></dt>
 <dd><p>Logical. If <code>TRUE</code>, the result is returned as a list column
 (one row per input row). If <code>FALSE</code> (default), the list is unnested so
-each element occupies its own row.</p></dd>
+each element occupies its own row (rows with an empty result are
+dropped). Ignored in vectorized mode, which always returns a list with one
+element per input index.</p></dd>
 
 
 <dt id="arg-conn">conn<a class="anchor" aria-label="anchor" href="#arg-conn"></a></dt>
@@ -239,7 +241,10 @@ result is returned as described in the Value section.</p></dd>
 </ul><p>Can be set globally via <code><a href="https://cidree.github.io/duckspatial/reference/ddbs_options.html" class="external-link">ddbs_options</a>(mode = "...")</code> or
 per-function via this argument. Per-function overrides global setting.
 It only applies when the output has a geometry column, and is ignored
-otherwise.</p></dd>
+otherwise.
+In vectorized mode, <code>*_to_spatial()</code> and <code><a href="ddbh3_h3_to.html">ddbh3_h3_to_points()</a></code> return a
+<code>duckspatial_df</code> (<code>"duckspatial"</code>) or an <code>sf</code> (<code>"sf"</code>) with the indexes
+and their geometry.</p></dd>
 
 
 <dt id="arg-overwrite">overwrite<a class="anchor" aria-label="anchor" href="#arg-overwrite"></a></dt>
@@ -275,7 +280,11 @@ and <code>TRUE</code> is returned invisibly.</p></dd>
 <dd><p>If <code>x</code> is a vector of indexes (character, or <code><a href="https://bit64.r-lib.org/reference/bit64-package.html" class="external-link">bit64::integer64</a></code>)
 and <code>conn = NULL</code>, the function operates in vectorized mode, returning a
 vector (or a list, for functions returning several cells per index) of the
-same length as <code>x</code>. Not every function has a vectorized mode.</p></dd>
+same length as <code>x</code>. Not every function has a vectorized mode. The
+<code>*_to_spatial()</code> functions and <code><a href="ddbh3_h3_to.html">ddbh3_h3_to_points()</a></code> follow <code>mode</code>
+instead: a <code>duckspatial_df</code> (<code>mode = "duckspatial"</code>) or an <code>sf</code>
+(<code>mode = "sf"</code>), both with the indexes and their geometry in
+EPSG:4326, one row per element of <code>x</code>.</p></dd>
 
 
 </dl></div>

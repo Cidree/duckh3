@@ -175,7 +175,8 @@ Default is TRUE.</p></dd>
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Additional parameters to pass to <code><a href="https://cidree.github.io/duckspatial/reference/ddbs_create_conn.html" class="external-link">duckspatial::ddbs_create_conn()</a></code>
 (e.g. <code>threads</code>). If a default connection already exists, <code>threads</code> and
-<code>memory_limit_gb</code> are applied to it, and the rest are ignored with a warning.</p></dd>
+<code>memory_limit_gb</code> are applied to it, and the rest are ignored with a warning.
+<code>bigint</code> is always ignored (with a warning).</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -188,7 +189,8 @@ Default is TRUE.</p></dd>
 <code>options("duckspatial_conn")</code>). It always uses <code>bigint = "integer64"</code>, so
 H3 indexes stored as <code>UBIGINT</code> are not rounded: if <code>duckspatial</code> already
 created a default connection with <code>bigint = "numeric"</code>, it is replaced with
-a warning.</p>
+a warning. The old connection is not closed, so lazy tables that use it
+keep working.</p>
     </div>
 
     <div class="section level2">

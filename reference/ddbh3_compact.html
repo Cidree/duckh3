@@ -171,7 +171,7 @@ covering the same area, or uncompact a set of cells to a single resolution</p>
 <span><span class="fu">ddbh3_uncompact</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  h3 <span class="op">=</span> <span class="st">"h3string"</span>,</span>
-<span>  resolution <span class="op">=</span> <span class="fl">8</span>,</span>
+<span>  <span class="va">resolution</span>,</span>
 <span>  new_column <span class="op">=</span> <span class="st">"h3uncompact"</span>,</span>
 <span>  nested <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  conn <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -269,7 +269,10 @@ resolution of every input cell.</p></dd>
 </ul><p>Can be set globally via <code><a href="https://cidree.github.io/duckspatial/reference/ddbs_options.html" class="external-link">ddbs_options</a>(mode = "...")</code> or
 per-function via this argument. Per-function overrides global setting.
 It only applies when the output has a geometry column, and is ignored
-otherwise.</p></dd>
+otherwise.
+In vectorized mode, <code>*_to_spatial()</code> and <code><a href="ddbh3_h3_to.html">ddbh3_h3_to_points()</a></code> return a
+<code>duckspatial_df</code> (<code>"duckspatial"</code>) or an <code>sf</code> (<code>"sf"</code>) with the indexes
+and their geometry.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -328,8 +331,7 @@ a list column of cells.</p>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span>     intersect, setdiff, setequal, union</span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co">## Setup the default connection with h3 and spatial extensions</span></span></span>
-<span class="r-in"><span><span class="co">## This is a mandatory step to use duckh3 functions</span></span></span>
+<span class="r-in"><span><span class="co">## Optional: set up the default connection (e.g. to limit the threads)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="ddbh3_default_conn.html">ddbh3_default_conn</a></span><span class="op">(</span>threads <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co">## All the children of two cells, plus one extra cell</span></span></span>
