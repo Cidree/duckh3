@@ -14,7 +14,8 @@ Default is TRUE.}
 
 \item{...}{Additional parameters to pass to \code{\link[duckspatial:ddbs_create_conn]{duckspatial::ddbs_create_conn()}}
 (e.g. \code{threads}). If a default connection already exists, \code{threads} and
-\code{memory_limit_gb} are applied to it, and the rest are ignored with a warning.}
+\code{memory_limit_gb} are applied to it, and the rest are ignored with a warning.
+\code{bigint} is always ignored (with a warning).}
 }
 \value{
 Invisibly, the default \code{duckdb_connection}
@@ -28,7 +29,8 @@ The default connection is shared with \code{duckspatial} (it is stored in
 \code{options("duckspatial_conn")}). It always uses \code{bigint = "integer64"}, so
 H3 indexes stored as \code{UBIGINT} are not rounded: if \code{duckspatial} already
 created a default connection with \code{bigint = "numeric"}, it is replaced with
-a warning.
+a warning. The old connection is not closed, so lazy tables that use it
+keep working.
 }
 \examples{
 ## Get or create the default connection

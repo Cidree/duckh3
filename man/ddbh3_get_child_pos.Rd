@@ -6,7 +6,7 @@
 \usage{
 ddbh3_get_child_pos(
   x,
-  resolution = 8,
+  resolution,
   h3 = "h3string",
   new_column = "h3child_pos",
   conn = NULL,
@@ -28,7 +28,9 @@ ddbh3_get_child_pos(
 }}
 
 \item{resolution}{A number specifying the resolution level of the H3
-string (between 0 and 15)}
+cells (between 0 and 15). For hierarchy functions it is relative to the
+input cells: it must be coarser than (for parents) or finer than (for
+children) the resolution of each cell, otherwise the result is \code{NA} (or empty).}
 
 \item{h3}{The name of a column in \code{x} containing the H3 strings or
 H3 unsigned 64-bit integers (\code{UBIGINT})}
@@ -90,8 +92,7 @@ The position is a zero-based index among all children of the parent cell.
 library(duckh3)
 library(dplyr)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Load example data

@@ -10,7 +10,7 @@
 \usage{
 ddbh3_get_parent(
   x,
-  resolution = 8,
+  resolution,
   h3 = "h3string",
   new_column = "h3parent",
   conn = NULL,
@@ -22,20 +22,20 @@ ddbh3_get_parent(
 
 ddbh3_get_children(
   x,
-  resolution = 8,
+  resolution,
   h3 = "h3string",
   new_column = "h3children",
+  nested = FALSE,
   conn = NULL,
   name = NULL,
   mode = NULL,
-  nested = FALSE,
   overwrite = FALSE,
   quiet = FALSE
 )
 
 ddbh3_get_n_children(
   x,
-  resolution = 8,
+  resolution,
   h3 = "h3string",
   new_column = "h3n_children",
   conn = NULL,
@@ -47,7 +47,7 @@ ddbh3_get_n_children(
 
 ddbh3_get_center_child(
   x,
-  resolution = 8,
+  resolution,
   h3 = "h3string",
   new_column = "h3center_child",
   conn = NULL,
@@ -69,7 +69,9 @@ ddbh3_get_center_child(
 }}
 
 \item{resolution}{A number specifying the resolution level of the H3
-string (between 0 and 15)}
+cells (between 0 and 15). For hierarchy functions it is relative to the
+input cells: it must be coarser than (for parents) or finer than (for
+children) the resolution of each cell, otherwise the result is \code{NA} (or empty).}
 
 \item{h3}{The name of a column in \code{x} containing the H3 strings or
 H3 unsigned 64-bit integers (\code{UBIGINT})}
@@ -105,7 +107,9 @@ Defaults to \code{FALSE}.}
 
 \item{nested}{Logical. If \code{TRUE}, the result is returned as a list column
 (one row per input row). If \code{FALSE} (default), the list is unnested so
-each element occupies its own row.}
+each element occupies its own row (rows with an empty result are
+dropped). Ignored in vectorized mode, which always returns a list with one
+element per input index.}
 }
 \value{
 One of the following, depending on the inputs:
@@ -146,8 +150,7 @@ resolution, without computing them
 library(duckh3)
 library(dplyr)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Load example data

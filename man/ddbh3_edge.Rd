@@ -155,7 +155,9 @@ H3 unsigned 64-bit integers (\code{UBIGINT})}
 
 \item{nested}{Logical. If \code{TRUE}, the result is returned as a list column
 (one row per input row). If \code{FALSE} (default), the list is unnested so
-each element occupies its own row.}
+each element occupies its own row (rows with an empty result are
+dropped). Ignored in vectorized mode, which always returns a list with one
+element per input index.}
 
 \item{h3edge}{Name of the column containing H3 directed edge indexes, as
 strings or unsigned 64-bit integers (\code{UBIGINT}). Defaults to \code{"h3edge"}}
@@ -216,8 +218,7 @@ for H3 strings and \code{UBIGINT} for H3 unsigned 64-bit integers.
 library(duckh3)
 library(dplyr)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Load example data

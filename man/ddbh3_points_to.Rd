@@ -40,7 +40,9 @@ ddbh3_points_to_h3(
 }}
 
 \item{resolution}{A number specifying the resolution level of the H3
-string (between 0 and 15)}
+cells (between 0 and 15). For hierarchy functions it is relative to the
+input cells: it must be coarser than (for parents) or finer than (for
+children) the resolution of each cell, otherwise the result is \code{NA} (or empty).}
 
 \item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
 table name. If \code{NULL} (the default), the connection of a lazy input
@@ -111,8 +113,7 @@ each point as a spatial geometry
 library(duckh3)
 library(duckspatial)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Load example data

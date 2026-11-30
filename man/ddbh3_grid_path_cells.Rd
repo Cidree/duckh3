@@ -40,7 +40,9 @@ Defaults to \code{"h3path"}.}
 
 \item{nested}{Logical. If \code{TRUE}, the result is returned as a list column
 (one row per input row). If \code{FALSE} (default), the list is unnested so
-each element occupies its own row.}
+each element occupies its own row (rows with an empty result are
+dropped). Ignored in vectorized mode, which always returns a list with one
+element per input index.}
 
 \item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
 table name. If \code{NULL} (the default), the connection of a lazy input

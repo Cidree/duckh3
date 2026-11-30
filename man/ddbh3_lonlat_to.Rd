@@ -10,7 +10,7 @@ ddbh3_lonlat_to_spatial(
   x,
   lon = "lon",
   lat = "lat",
-  resolution = 8,
+  resolution,
   conn = NULL,
   name = NULL,
   mode = NULL,
@@ -22,7 +22,7 @@ ddbh3_lonlat_to_h3(
   x,
   lon = "lon",
   lat = "lat",
-  resolution = 8,
+  resolution,
   new_column = "h3string",
   h3_format = "string",
   conn = NULL,
@@ -48,7 +48,9 @@ ddbh3_lonlat_to_h3(
 \item{lat}{The name of a column in \code{x} containing the latitude}
 
 \item{resolution}{A number specifying the resolution level of the H3
-string (between 0 and 15)}
+cells (between 0 and 15). For hierarchy functions it is relative to the
+input cells: it must be coarser than (for parents) or finer than (for
+children) the resolution of each cell, otherwise the result is \code{NA} (or empty).}
 
 \item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
 table name. If \code{NULL} (the default), the connection of a lazy input
@@ -120,8 +122,7 @@ library(duckh3)
 library(duckspatial)
 library(dplyr)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Load example data
@@ -140,9 +141,10 @@ points_strings_5_tbl <- ddbh3_lonlat_to_h3(
   resolution = 5
 )
 
-## Add h3 UBIGINT as a new column (res 8 by default)
+## Add h3 UBIGINT as a new column (res 8)
 points_bigint_8_tbl <- ddbh3_lonlat_to_h3(
   points_tbl,
+  resolution = 8,
   new_column = "h3bigint",
   h3_format  = "bigint"
 )
@@ -161,6 +163,7 @@ ddbh3_lonlat_to_h3(
 ## Create a new table in the connection
 ddbh3_lonlat_to_h3(
   points_tbl,
+  resolution = 8,
   conn = conn,
   name = "points_strings_8"
 )
@@ -183,6 +186,7 @@ points_5_ddbs <- ddbh3_lonlat_to_spatial(
 ## Create a new table in the connection
 ddbh3_lonlat_to_spatial(
   points_tbl,
+  resolution = 8,
   conn = conn,
   name = "points_strings_spatial"
 )

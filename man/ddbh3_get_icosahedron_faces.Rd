@@ -8,10 +8,10 @@ ddbh3_get_icosahedron_faces(
   x,
   h3 = "h3string",
   new_column = "h3faces",
+  nested = FALSE,
   conn = NULL,
   name = NULL,
   mode = NULL,
-  nested = FALSE,
   overwrite = FALSE,
   quiet = FALSE
 )
@@ -33,6 +33,12 @@ H3 unsigned 64-bit integers (\code{UBIGINT})}
 \item{new_column}{Name of the new column to create on the input data. If the
 input already has a column with this name, it is replaced by the result}
 
+\item{nested}{Logical. If \code{TRUE}, the result is returned as a list column
+(one row per input row). If \code{FALSE} (default), the list is unnested so
+each element occupies its own row (rows with an empty result are
+dropped). Ignored in vectorized mode, which always returns a list with one
+element per input index.}
+
 \item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
 table name. If \code{NULL} (the default), the connection of a lazy input
 (\code{tbl_lazy} or \code{duckspatial_df}) is used when there is one; otherwise
@@ -52,10 +58,6 @@ Can be set globally via \code{\link[duckspatial]{ddbs_options}(mode = "...")} or
 per-function via this argument. Per-function overrides global setting.
 It only applies when the output has a geometry column, and is ignored
 otherwise.}
-
-\item{nested}{Logical. If \code{TRUE}, the result is returned as a list column
-(one row per input row). If \code{FALSE} (default), the list is unnested so
-each element occupies its own row.}
 
 \item{overwrite}{Boolean. whether to overwrite the existing table if it exists. Defaults
 to \code{FALSE}. This argument is ignored when \code{name} is \code{NULL}.}
@@ -91,8 +93,7 @@ of the 20 faces of the underlying icosahedron used to construct the H3 grid.
 library(duckh3)
 library(dplyr)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Load example data

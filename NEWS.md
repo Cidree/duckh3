@@ -4,6 +4,15 @@
 * New introductory vignette, "Getting started" (`vignette("duckh3")`).
 * Updated the `duckdb` dependency to v2.0.0 See <https://r.duckdb.org/news/index.html#duckdb-200>.
 
+## BREAKING CHANGES
+
+* `ddbh3_grid_disk()` and `ddbh3_grid_ring()` now use `safe = TRUE` by default, as documented. The unsafe algorithm returns no cells near pentagons, which silently dropped those rows (#29).
+* `resolution` no longer defaults to `8`: it is now required in `ddbh3_lonlat_to_h3()`, `ddbh3_lonlat_to_spatial()`, `ddbh3_get_parent()`, `ddbh3_get_children()`, `ddbh3_get_center_child()`, `ddbh3_get_n_children()`, `ddbh3_get_child_pos()`, `ddbh3_child_pos_to_cell()`, `ddbh3_uncompact()`, `ddbh3_get_hexagon_area_avg()` and `ddbh3_get_hexagon_edge_length_avg()`, as it already was in `ddbh3_points_to_*()`, `ddbh3_polygons_to_*()` and `ddbh3_lines_to_*()`. A fixed default is rarely right for relative operations (e.g. the parent at resolution 8 of a resolution 6 cell is `NA`) (#40).
+* Consistent argument order: `containment` (and `buffer_scale`) now come right after `resolution` in `ddbh3_polygons_to_spatial()` and `ddbh3_lines_to_spatial()`, as in `ddbh3_polygons_to_h3()` and `ddbh3_lines_to_h3()`; and `nested` (and `safe`) come right after `new_column` in every function. Only calls that pass these arguments by position are affected (#40).
+* `ddbh3_child_pos_to_cell()` names the new column `"h3child"` (it was `"h3children"`, although it returns one cell) (#40).
+* `ddbh3_grid_disk_distances()` now returns the grid distance of each cell in a second column (`new_column = c("h3neighbors", "h3distance")`). In vectorized mode and inside `dplyr::mutate()` it returns one list of cells per distance (0 to `k`). Before, the distances were dropped and the result was the same as `ddbh3_grid_disk()` (#41).
+* In vectorized mode, `ddbh3_h3_to_spatial()`, `ddbh3_h3_to_points()` and `ddbh3_edge_to_spatial()` return an `sfc` in EPSG:4326 instead of a `wk_wkb` vector without CRS (#37).
+
 ## BUG FIXES
 
 * `ddbh3_default_conn()` no longer reuses a default connection created by `duckspatial` with `bigint = "numeric"`, which silently rounded UBIGINT H3 indexes. It now warns and replaces it with an `integer64` connection.
@@ -29,6 +38,17 @@
 * `ddbh3_default_conn()` now applies `threads` and `memory_limit_gb` to an existing default connection, instead of silently ignoring them (#33).
 * Vectorized mode no longer warns about invalid elements when the input has `NA`s (#33).
 * `ddbh3_create_conn()` warns when `bigint` is not `"integer64"`, since H3 indexes stored as `UBIGINT` are then rounded (#33).
+* `mode` is now validated: values other than `"duckspatial"` or `"sf"` give an error, instead of silently returning a `duckspatial_df` (#36, reported upstream as Cidree/duckspatial#197).
+* In vectorized mode, results that are `NA` for valid cells (e.g. `ddbh3_get_parent()` to a finer resolution) now warn that the other arguments may be incompatible with the input, instead of saying that `x` is invalid. Empty list results (e.g. `ddbh3_get_children()` to a coarser resolution) now warn too (#37).
+* `ddbh3_compact()` and `ddbh3_uncompact()` return a zero-length vector for a zero-length input (they returned `NULL`), and validate and compute in a single query in vectorized mode (#37).
+* `ddbh3_default_conn(bigint = ...)` warns that `bigint` is ignored, instead of failing with `formal argument "bigint" matched by multiple actual arguments` (#38).
+* Vectorized mode accepts factors and all-`NA` logical vectors (e.g. `NA`), and other logical vectors give an informative error. Before, factors were taken as table names (#38).
+* `ddbh3_h3_to_vertexes()` now works inside `dplyr::mutate()` (#39).
+
+## DOCUMENTATION
+
+* The examples no longer say that `ddbh3_default_conn()` is mandatory: it is created when needed since #26 (#42).
+* Documented that `nested` is ignored in vectorized mode, that `ddbh3_polygons_to_spatial()` and `ddbh3_lines_to_spatial()` drop features without cells, that `resolution` must be compatible with the input cells in hierarchy functions, and that replacing a `bigint = "numeric"` default connection leaves the old one open (#42).
 
 ## ENHANCEMENTS
 
@@ -36,13 +56,13 @@
 
 * The `@returns` documentation now states that spatial outputs are returned as `sf` with `mode = "sf"`, that `*_to_spatial()` functions and `ddbh3_h3_to_points()` always return spatial output, and that `mode` is ignored for non-spatial results (#10).
 
-* **Breaking change:** `ddbh3_grid_disk()` and `ddbh3_grid_ring()` now use `safe = TRUE` by default, as documented. The unsafe algorithm returns no cells near pentagons, which silently dropped those rows (#29).
-
 * Internal helpers now reuse those of `duckspatial` (e.g. identifier quoting with `sql_ident()`, table names with `sql_table()`, and extension checks), so both packages handle names and connections the same way. Two related problems were reported upstream: Cidree/duckspatial#195 (schema-qualified table names as input) and Cidree/duckspatial#196 (length-2 `name`).
 
 * Vectorized mode is up to ~40x faster: input validation and evaluation now run in a single query, and the default connection is no longer re-initialised on every call. The h3 extension check is cached for the default connection.
 
 * Faster polygon/line to H3 conversion: polyfill reads WKB instead of WKT, the geometry type is validated on the already-prepared input instead of preparing it twice, and the cell list is no longer de-duplicated twice.
+
+* Internal clean-up: the input preparation shared by every function is now a single helper (`ddbh3_points_to_*()` use the templates too), and SQL string literals are always quoted with the `duckspatial` helper (#43).
 
 ## NEW FEATURES
 

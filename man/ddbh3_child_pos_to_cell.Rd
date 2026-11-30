@@ -8,8 +8,8 @@ ddbh3_child_pos_to_cell(
   x,
   child_pos = "h3child_pos",
   parent = "h3string",
-  resolution = 8,
-  new_column = "h3children",
+  resolution,
+  new_column = "h3child",
   conn = NULL,
   name = NULL,
   mode = NULL,
@@ -34,7 +34,9 @@ ddbh3_child_pos_to_cell(
 \item{parent}{Character. Name of the column containing the parent H3 cell.}
 
 \item{resolution}{A number specifying the resolution level of the H3
-string (between 0 and 15)}
+cells (between 0 and 15). For hierarchy functions it is relative to the
+input cells: it must be coarser than (for parents) or finer than (for
+children) the resolution of each cell, otherwise the result is \code{NA} (or empty).}
 
 \item{new_column}{Name of the new column to create on the input data. If the
 input already has a column with this name, it is replaced by the result}
@@ -91,8 +93,7 @@ specified child resolution.
 ## Load needed packages
 library(duckh3)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Position of a resolution 8 cell within its resolution 6 parent

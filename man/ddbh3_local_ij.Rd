@@ -133,8 +133,7 @@ pair; use \code{ij[[1]]} and \code{ij[[2]]} to extract each coordinate.
 library(duckh3)
 library(dplyr)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Cells within 2 steps of an origin cell
