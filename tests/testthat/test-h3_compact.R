@@ -338,7 +338,7 @@ testthat::describe("ddbh3_uncompact() arguments work", {
   })
 
   testthat::it("database arguments work", {
-    check_database_args(ddbh3_uncompact, compact_df, h3 = "h3compact")
+    check_database_args(ddbh3_uncompact, compact_df, h3 = "h3compact", resolution = 8)
   })
 
 })
@@ -349,8 +349,8 @@ testthat::describe("ddbh3_uncompact() arguments work", {
 describe("ddbh3_uncompact() errors", {
 
   it("requires h3 argument as character", {
-    expect_error(ddbh3_uncompact(compact_df, h3 = 25))
-    expect_error(ddbh3_uncompact(compact_df, h3 = "not_a_column"))
+    expect_error(ddbh3_uncompact(compact_df, resolution = 8, h3 = 25))
+    expect_error(ddbh3_uncompact(compact_df, resolution = 8, h3 = "not_a_column"))
   })
 
   it("validates resolution", {
@@ -361,7 +361,7 @@ describe("ddbh3_uncompact() errors", {
   })
 
   it("validates nested", {
-    expect_error(ddbh3_uncompact(compact_df, h3 = "h3compact", nested = "yes"))
+    expect_error(ddbh3_uncompact(compact_df, resolution = 8, h3 = "h3compact", nested = "yes"))
   })
 
   it("rejects invalid cells in vectorized mode", {
@@ -369,8 +369,8 @@ describe("ddbh3_uncompact() errors", {
   })
 
   it("validates overwrite and quiet", {
-    expect_error(ddbh3_uncompact(compact_df, h3 = "h3compact", overwrite = 1))
-    expect_error(ddbh3_uncompact(compact_df, h3 = "h3compact", quiet = 1))
+    expect_error(ddbh3_uncompact(compact_df, resolution = 8, h3 = "h3compact", overwrite = 1))
+    expect_error(ddbh3_uncompact(compact_df, resolution = 8, h3 = "h3compact", quiet = 1))
   })
 
 })
@@ -385,6 +385,28 @@ testthat::describe("ddbh3_compact() regressions", {
       ddbh3_compact(data.frame(h3compact = "a", h3string = "87283472bffffff"), by = "h3compact"),
       "new_column"
     )
+  })
+
+})
+
+
+# Regressions (second review, Nov 2026) -------------------------------------------
+
+testthat::describe("ddbh3_compact() regressions (2)", {
+
+  testthat::it("returns a zero-length vector for a zero-length input", {
+    expect_identical(ddbh3_compact(character(0)), character(0))
+    expect_identical(ddbh3_uncompact(character(0), resolution = 9), character(0))
+  })
+
+  testthat::it("reports invalid cells in vectorized mode", {
+    expect_error(ddbh3_compact(c("8928308280fffff", "abc")), "abc")
+    expect_error(ddbh3_uncompact(c("8928308280fffff", "abc"), resolution = 10), "abc")
+  })
+
+  testthat::it("warns when uncompacting to a coarser resolution", {
+    expect_warning(res <- ddbh3_uncompact("8928308280fffff", resolution = 5), "resolution")
+    expect_identical(res, character(0))
   })
 
 })

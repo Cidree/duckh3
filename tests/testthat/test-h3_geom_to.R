@@ -580,3 +580,34 @@ testthat::describe("geometry to H3 regressions", {
   })
 
 })
+
+
+# Regressions (second review, Nov 2026) -------------------------------------------
+
+testthat::describe("geometry to H3 regressions (2)", {
+
+  pt <- sf::st_sf(
+    id = 1, geometry = sf::st_sfc(sf::st_point(c(-3.7, 40.4)), crs = 4326)
+  )
+  poly <- sf::st_sf(
+    id = 1, geometry = sf::st_sfc(sf::st_buffer(sf::st_point(c(-3.7, 40.4)), 0.01), crs = 4326)
+  )
+
+  testthat::it("invalid mode errors", {
+    expect_error(ddbh3_points_to_h3(pt, 8, mode = "foo"), "mode")
+    expect_error(ddbh3_points_to_spatial(pt, 8, mode = "foo"), "mode")
+    expect_error(ddbh3_polygons_to_spatial(poly, 8, mode = "foo"), "mode")
+    expect_error(ddbh3_polygons_to_h3(poly, 8, mode = "foo"), "mode")
+  })
+
+  testthat::it("containment is the third argument of *_to_spatial()", {
+    full   <- ddbh3_polygons_to_spatial(poly, 8, "full", mode = "sf")
+    center <- ddbh3_polygons_to_spatial(poly, 8, containment = "full", mode = "sf")
+    expect_equal(nrow(full), nrow(center))
+  })
+
+  testthat::it("ddbh3_points_to_h3() rejects a NULL new_column", {
+    expect_error(ddbh3_points_to_h3(pt, 8, new_column = NULL), "new_column")
+  })
+
+})

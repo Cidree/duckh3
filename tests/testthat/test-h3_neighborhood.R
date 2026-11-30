@@ -155,6 +155,17 @@ testthat::describe("ddbh3_grid_disk() returns correct cells", {
     expect_true(all(res_res == 8))
   })
 
+  testthat::it("returns the grid distance of each cell", {
+    res <- ddbh3_grid_disk_distances(data.frame(h3string = h3_origin), k = 2) |>
+      dplyr::collect()
+    expect_in(c("h3neighbors", "h3distance"), colnames(res))
+    expect_equal(as.integer(table(res$h3distance)), c(1L, 6L, 12L))
+    expect_equal(
+      res$h3distance,
+      dplyr::collect(ddbh3_grid_distance(res, h3end = "h3neighbors"))$grid_distance
+    )
+  })
+
   testthat::it("safe and unsafe give the same cells on a hexagon", {
     res_safe   <- ddbh3_grid_disk(h3_origin, k = 2, safe = TRUE)[[1]]
     res_unsafe <- ddbh3_grid_disk(h3_origin, k = 2, safe = FALSE)[[1]]
@@ -318,12 +329,15 @@ testthat::describe("ddbh3_grid_disk_distances() works in different formats", {
     expect_in("h3neighbors", colnames(dplyr::collect(res)))
   })
 
-  testthat::it("vectorized mode returns the same cells as table mode", {
+  testthat::it("vectorized mode returns one list of cells per distance", {
     res_vec <- ddbh3_grid_disk_distances(h3_origin, k = 2)[[1]]
     res_tbl <- ddbh3_grid_disk_distances(
       data.frame(h3string = h3_origin), k = 2, nested = TRUE
     ) |> dplyr::collect()
-    expect_equal(res_vec, res_tbl$h3neighbors[[1]])
+    expect_length(res_vec, 3)
+    expect_equal(lengths(res_vec), c(1, 6, 12))
+    expect_equal(unlist(res_vec), res_tbl$h3neighbors[[1]])
+    expect_equal(rep(0:2, lengths(res_vec)), res_tbl$h3distance[[1]])
   })
 
   ## OUTPUT MODES
@@ -363,6 +377,17 @@ testthat::describe("ddbh3_grid_disk_distances() returns correct cells", {
     expect_true(all(mapply(setequal, res$h3neighbors, disk$h3neighbors)))
   })
 
+  testthat::it("returns the grid distance of each cell", {
+    res <- ddbh3_grid_disk_distances(data.frame(h3string = h3_origin), k = 2) |>
+      dplyr::collect()
+    expect_in(c("h3neighbors", "h3distance"), colnames(res))
+    expect_equal(as.integer(table(res$h3distance)), c(1L, 6L, 12L))
+    expect_equal(
+      res$h3distance,
+      dplyr::collect(ddbh3_grid_distance(res, h3end = "h3neighbors"))$grid_distance
+    )
+  })
+
   testthat::it("safe and unsafe give the same cells on a hexagon", {
     res_safe <- ddbh3_grid_disk_distances(test_data, safe = TRUE) |> dplyr::collect()
     res_unsafe <- ddbh3_grid_disk_distances(test_data, safe = FALSE) |> dplyr::collect()
@@ -390,14 +415,17 @@ testthat::describe("ddbh3_grid_disk_distances() arguments work", {
   })
 
   testthat::it("new_column argument works", {
-    res <- ddbh3_grid_disk_distances(test_data, new_column = "my_disk")
-    expect_true("my_disk" %in% colnames(res))
+    res <- ddbh3_grid_disk_distances(test_data, new_column = c("my_disk", "my_dist"))
+    expect_true(all(c("my_disk", "my_dist") %in% colnames(res)))
+    expect_error(ddbh3_grid_disk_distances(test_data, new_column = "my_disk"), "2 different names")
+    expect_error(ddbh3_grid_disk_distances(test_data, new_column = c("a", "A")), "2 different names")
   })
 
   testthat::it("nested argument works", {
     res <- ddbh3_grid_disk_distances(test_data, nested = TRUE) |> dplyr::collect()
     expect_equal(nrow(res), n_test)
     expect_type(res$h3neighbors, "list")
+    expect_type(res$h3distance, "list")
   })
 
   testthat::it("database arguments work", {
@@ -546,6 +574,17 @@ testthat::describe("ddbh3_grid_ring() returns correct cells", {
       ddbh3_grid_distance(h3start = "h3string", h3end = "h3neighbors") |>
       dplyr::collect()
     expect_true(all(res$grid_distance == 2))
+  })
+
+  testthat::it("returns the grid distance of each cell", {
+    res <- ddbh3_grid_disk_distances(data.frame(h3string = h3_origin), k = 2) |>
+      dplyr::collect()
+    expect_in(c("h3neighbors", "h3distance"), colnames(res))
+    expect_equal(as.integer(table(res$h3distance)), c(1L, 6L, 12L))
+    expect_equal(
+      res$h3distance,
+      dplyr::collect(ddbh3_grid_distance(res, h3end = "h3neighbors"))$grid_distance
+    )
   })
 
   testthat::it("safe and unsafe give the same cells on a hexagon", {

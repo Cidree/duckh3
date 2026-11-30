@@ -1386,3 +1386,28 @@ testthat::describe("H3 to spatial regressions", {
   })
 
 })
+
+
+# Regressions (second review, Nov 2026) -------------------------------------------
+
+testthat::describe("H3 to spatial regressions (2)", {
+
+  h9 <- "8928308280fffff"
+
+  testthat::it("vectorized *_to_spatial() return sfc in EPSG:4326", {
+    poly <- ddbh3_h3_to_spatial(c(h9, NA))
+    expect_s3_class(poly, "sfc_POLYGON")
+    expect_equal(sf::st_crs(poly)$input, "EPSG:4326")
+    expect_true(sf::st_is_empty(poly[2]))
+    expect_s3_class(ddbh3_h3_to_points(h9), "sfc_POINT")
+    expect_s3_class(ddbh3_edge_to_spatial(ddbh3_h3_to_edges(h9)[[1]][1]), "sfc_LINESTRING")
+  })
+
+  testthat::it("invalid mode errors", {
+    df <- data.frame(h3string = h9)
+    expect_error(ddbh3_h3_to_lat(df, mode = "foo"), "mode")
+    expect_error(ddbh3_h3_to_spatial(df, mode = "foo"), "mode")
+    expect_error(ddbh3_h3_to_spatial(df, mode = c("sf", "duckspatial")), "mode")
+  })
+
+})
