@@ -214,21 +214,23 @@ Defaults to <code>"h3path"</code>.</p></dd>
 
 
 <dt id="arg-nested">nested<a class="anchor" aria-label="anchor" href="#arg-nested"></a></dt>
-<dd><p>Logical. If <code>TRUE</code>, children are returned as a nested list
-column (one row per parent cell). If <code>FALSE</code> (default), the result is
-unnested so each child cell occupies its own row.</p></dd>
+<dd><p>Logical. If <code>TRUE</code>, the result is returned as a list column
+(one row per input row). If <code>FALSE</code> (default), the list is unnested so
+each element occupies its own row.</p></dd>
 
 
 <dt id="arg-conn">conn<a class="anchor" aria-label="anchor" href="#arg-conn"></a></dt>
-<dd><p>A connection object to a DuckDB database. If <code>NULL</code>, the function
-runs on a temporary DuckDB database.</p></dd>
+<dd><p>A connection object to a DuckDB database. Required when <code>x</code> is a
+table name. If <code>NULL</code> (the default), the connection of a lazy input
+(<code>tbl_lazy</code> or <code>duckspatial_df</code>) is used when there is one; otherwise
+the default connection from <code><a href="ddbh3_default_conn.html">ddbh3_default_conn()</a></code> is used.</p></dd>
 
 
 <dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
-<dd><p>A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If <code>NULL</code> (the default), the function returns the result as an
-<code>sf</code> object</p></dd>
+<dd><p>A character string of length one specifying the name of the table
+to create in <code>conn</code>. Use <code>"schema.table"</code> to create it in a schema
+other than <code>main</code>. If <code>NULL</code> (the default), no table is written and the
+result is returned as described in the Value section.</p></dd>
 
 
 <dt id="arg-mode">mode<a class="anchor" aria-label="anchor" href="#arg-mode"></a></dt>
@@ -270,8 +272,10 @@ and the function adds a column. <code>mode</code> is ignored in this case.</p></
 and <code>TRUE</code> is returned invisibly.</p></dd>
 
 <dt>vector</dt>
-<dd><p>If <code>x</code> is a character vector and <code>conn = NULL</code>, the function operates
-in vectorized mode, returning a vector of the same length as <code>x</code>.</p></dd>
+<dd><p>If <code>x</code> is a vector of indexes (character, or <code><a href="https://bit64.r-lib.org/reference/bit64-package.html" class="external-link">bit64::integer64</a></code>)
+and <code>conn = NULL</code>, the function operates in vectorized mode, returning a
+vector (or a list, for functions returning several cells per index) of the
+same length as <code>x</code>. Not every function has a vectorized mode.</p></dd>
 
 
 </dl></div>
@@ -281,8 +285,7 @@ in vectorized mode, returning a vector of the same length as <code>x</code>.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co">## Load packages</span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://cidree.github.io/duckh3/">duckh3</a></span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://cidree.github.io/duckspatial/" class="external-link">duckspatial</a></span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-spatial.github.io/sf/" class="external-link">sf</a></span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="ddbh3_default_conn.html">ddbh3_default_conn</a></span><span class="op">(</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="ddbh3_default_conn.html">ddbh3_default_conn</a></span><span class="op">(</span>threads <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co">## Create a data frame with the start and end of the path</span></span></span>
 <span class="r-in"><span><span class="va">h3_tbl</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
@@ -290,7 +293,7 @@ in vectorized mode, returning a vector of the same length as <code>x</code>.</p>
 <span class="r-in"><span>  h3end   <span class="op">=</span> <span class="st">"883923d04dfffff"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co">## Get the number of cells distance between them</span></span></span>
+<span class="r-in"><span><span class="co">## Get the cells of the path between them</span></span></span>
 <span class="r-in"><span><span class="va">h3path_tbl</span> <span class="op">&lt;-</span> <span class="fu">ddbh3_grid_path_cells</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">h3_tbl</span>,</span></span>
 <span class="r-in"><span>  h3start <span class="op">=</span> <span class="st">"h3start"</span>,</span></span>
@@ -309,11 +312,11 @@ in vectorized mode, returning a vector of the same length as <code>x</code>.</p>
 <span class="r-in"><span>  <span class="fu"><a href="https://cidree.github.io/duckspatial/reference/ddbs_collect.html" class="external-link">ddbs_collect</a></span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co">## Visualize the path</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">h3path_sf</span><span class="op">$</span><span class="va">geometry</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">start_sf</span>, add <span class="op">=</span> <span class="cn">TRUE</span>, col <span class="op">=</span> <span class="st">"red"</span><span class="op">)</span></span></span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>ignoring all but the first attribute</span>
-<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">end_sf</span>, add <span class="op">=</span> <span class="cn">TRUE</span>, col <span class="op">=</span> <span class="st">"blue"</span><span class="op">)</span></span></span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>ignoring all but the first attribute</span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"sf"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_geometry.html" class="external-link">st_geometry</a></span><span class="op">(</span><span class="va">h3path_sf</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_geometry.html" class="external-link">st_geometry</a></span><span class="op">(</span><span class="va">start_sf</span><span class="op">)</span>, add <span class="op">=</span> <span class="cn">TRUE</span>, col <span class="op">=</span> <span class="st">"red"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_geometry.html" class="external-link">st_geometry</a></span><span class="op">(</span><span class="va">end_sf</span><span class="op">)</span>, add <span class="op">=</span> <span class="cn">TRUE</span>, col <span class="op">=</span> <span class="st">"blue"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span></span></span>
 <span class="r-plt img"><img src="ddbh3_grid_path_cells-1.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>

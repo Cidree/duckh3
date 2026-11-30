@@ -90,15 +90,19 @@ ddbh3_uncompact(
 
 - conn:
 
-  A connection object to a DuckDB database. If `NULL`, the function runs
-  on a temporary DuckDB database.
+  A connection object to a DuckDB database. Required when `x` is a table
+  name. If `NULL` (the default), the connection of a lazy input
+  (`tbl_lazy` or `duckspatial_df`) is used when there is one; otherwise
+  the default connection from
+  [`ddbh3_default_conn()`](https://cidree.github.io/duckh3/reference/ddbh3_default_conn.md)
+  is used.
 
 - name:
 
-  A character string of length one specifying the name of the table, or
-  a character string of length two specifying the schema and table
-  names. If `NULL` (the default), the function returns the result as an
-  `sf` object
+  A character string of length one specifying the name of the table to
+  create in `conn`. Use `"schema.table"` to create it in a schema other
+  than `main`. If `NULL` (the default), no table is written and the
+  result is returned as described in the Value section.
 
 - overwrite:
 
@@ -200,14 +204,6 @@ library(dplyr)
 ## Setup the default connection with h3 and spatial extensions
 ## This is a mandatory step to use duckh3 functions
 ddbh3_default_conn(threads = 1)
-#> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmpw0SMR2/duckdb
-#> This is removed when the R session ends.
-#> • Extensions are re-downloaded each session.
-#> • Secrets are lost.
-#> ℹ Run duckdb(shared_home = TRUE) (or create ~/.duckdb) to keep them (suitable for most users).
-#> ℹ Run duckdb(shared_home = FALSE) to accept the temporary directory (and silence this message).
-#> ℹ See ?duckdb_storage for details and alternatives.
 
 ## All the children of two cells, plus one extra cell
 cells_tbl <- data.frame(

@@ -17,8 +17,9 @@ ddbh3_max_grid_disk_size(k = 1, conn = NULL)
 
 - conn:
 
-  A DuckDB connection object. If `NULL`, uses or creates the default
-  connection.
+  A DuckDB connection object. If `NULL`, uses (or creates) the default
+  connection from
+  [`ddbh3_default_conn()`](https://cidree.github.io/duckh3/reference/ddbh3_default_conn.md).
 
 ## Value
 

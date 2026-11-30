@@ -53,11 +53,13 @@ ddbh3_child_pos_to_cell(
 
 - child_pos:
 
-  Numeric. Column name containing the child position index.
+  Character. Name of the column containing the child position (a whole
+  number, as returned by
+  [`ddbh3_get_child_pos()`](https://cidree.github.io/duckh3/reference/ddbh3_get_child_pos.md)).
 
 - parent:
 
-  Character. Column name containing the parent H3 cell index.
+  Character. Name of the column containing the parent H3 cell.
 
 - resolution:
 
@@ -66,21 +68,24 @@ ddbh3_child_pos_to_cell(
 
 - new_column:
 
-  Name of the new column to create on the input data. If NULL, the
-  function will return a vector with the result. If the input already
-  has a column with this name, it is replaced by the result
+  Name of the new column to create on the input data. If the input
+  already has a column with this name, it is replaced by the result
 
 - conn:
 
-  A connection object to a DuckDB database. If `NULL`, the function runs
-  on a temporary DuckDB database.
+  A connection object to a DuckDB database. Required when `x` is a table
+  name. If `NULL` (the default), the connection of a lazy input
+  (`tbl_lazy` or `duckspatial_df`) is used when there is one; otherwise
+  the default connection from
+  [`ddbh3_default_conn()`](https://cidree.github.io/duckh3/reference/ddbh3_default_conn.md)
+  is used.
 
 - name:
 
-  A character string of length one specifying the name of the table, or
-  a character string of length two specifying the schema and table
-  names. If `NULL` (the default), the function returns the result as an
-  `sf` object
+  A character string of length one specifying the name of the table to
+  create in `conn`. Use `"schema.table"` to create it in a schema other
+  than `main`. If `NULL` (the default), no table is written and the
+  result is returned as described in the Value section.
 
 - mode:
 
@@ -135,5 +140,40 @@ One of the following, depending on the inputs:
 
 - vector:
 
-  If `x` is a character vector and `conn = NULL`, the function operates
-  in vectorized mode, returning a vector of the same length as `x`.
+  If `x` is a vector of indexes (character, or
+  [`bit64::integer64`](https://bit64.r-lib.org/reference/bit64-package.html))
+  and `conn = NULL`, the function operates in vectorized mode, returning
+  a vector (or a list, for functions returning several cells per index)
+  of the same length as `x`. Not every function has a vectorized mode.
+
+## Examples
+
+``` r
+## Load needed packages
+library(duckh3)
+
+## Setup the default connection with h3 and spatial extensions
+## This is a mandatory step to use duckh3 functions
+ddbh3_default_conn(threads = 1)
+#> duckdb keeps downloaded extensions and secrets in a temporary directory:
+#> ℹ /tmp/Rtmp9LrnMp/duckdb
+#> This is removed when the R session ends.
+#> • Extensions are re-downloaded each session.
+#> • Secrets are lost.
+#> ℹ Run duckdb(shared_home = TRUE) (or create ~/.duckdb) to keep them (suitable for most users).
+#> ℹ Run duckdb(shared_home = FALSE) to accept the temporary directory (and silence this message).
+#> ℹ See ?duckdb_storage for details and alternatives.
+
+## Position of a resolution 8 cell within its resolution 6 parent
+cells_tbl <- data.frame(h3string = "88283470a1fffff") |>
+  ddbh3_get_child_pos(resolution = 6) |>
+  ddbh3_get_parent(resolution = 6)
+
+## Back to the resolution 8 cell from the parent and the position
+ddbh3_child_pos_to_cell(cells_tbl, parent = "h3parent", resolution = 8)
+#> # A query:  ?? x 4
+#> # Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]
+#>   h3string        h3child_pos h3parent        h3children     
+#>   <chr>               <int64> <chr>           <chr>          
+#> 1 88283470a1fffff          14 86283470fffffff 88283470a1fffff
+```

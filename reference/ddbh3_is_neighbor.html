@@ -213,15 +213,17 @@ Defaults to <code>"isneighbor"</code>.</p></dd>
 
 
 <dt id="arg-conn">conn<a class="anchor" aria-label="anchor" href="#arg-conn"></a></dt>
-<dd><p>A connection object to a DuckDB database. If <code>NULL</code>, the function
-runs on a temporary DuckDB database.</p></dd>
+<dd><p>A connection object to a DuckDB database. Required when <code>x</code> is a
+table name. If <code>NULL</code> (the default), the connection of a lazy input
+(<code>tbl_lazy</code> or <code>duckspatial_df</code>) is used when there is one; otherwise
+the default connection from <code><a href="ddbh3_default_conn.html">ddbh3_default_conn()</a></code> is used.</p></dd>
 
 
 <dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
-<dd><p>A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If <code>NULL</code> (the default), the function returns the result as an
-<code>sf</code> object</p></dd>
+<dd><p>A character string of length one specifying the name of the table
+to create in <code>conn</code>. Use <code>"schema.table"</code> to create it in a schema
+other than <code>main</code>. If <code>NULL</code> (the default), no table is written and the
+result is returned as described in the Value section.</p></dd>
 
 
 <dt id="arg-mode">mode<a class="anchor" aria-label="anchor" href="#arg-mode"></a></dt>
@@ -263,8 +265,10 @@ and the function adds a column. <code>mode</code> is ignored in this case.</p></
 and <code>TRUE</code> is returned invisibly.</p></dd>
 
 <dt>vector</dt>
-<dd><p>If <code>x</code> is a character vector and <code>conn = NULL</code>, the function operates
-in vectorized mode, returning a vector of the same length as <code>x</code>.</p></dd>
+<dd><p>If <code>x</code> is a vector of indexes (character, or <code><a href="https://bit64.r-lib.org/reference/bit64-package.html" class="external-link">bit64::integer64</a></code>)
+and <code>conn = NULL</code>, the function operates in vectorized mode, returning a
+vector (or a list, for functions returning several cells per index) of the
+same length as <code>x</code>. Not every function has a vectorized mode.</p></dd>
 
 
 </dl></div>

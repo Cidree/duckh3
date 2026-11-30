@@ -79,15 +79,19 @@ ddbh3_lonlat_to_h3(
 
 - conn:
 
-  A connection object to a DuckDB database. If `NULL`, the function runs
-  on a temporary DuckDB database.
+  A connection object to a DuckDB database. Required when `x` is a table
+  name. If `NULL` (the default), the connection of a lazy input
+  (`tbl_lazy` or `duckspatial_df`) is used when there is one; otherwise
+  the default connection from
+  [`ddbh3_default_conn()`](https://cidree.github.io/duckh3/reference/ddbh3_default_conn.md)
+  is used.
 
 - name:
 
-  A character string of length one specifying the name of the table, or
-  a character string of length two specifying the schema and table
-  names. If `NULL` (the default), the function returns the result as an
-  `sf` object
+  A character string of length one specifying the name of the table to
+  create in `conn`. Use `"schema.table"` to create it in a schema other
+  than `main`. If `NULL` (the default), no table is written and the
+  result is returned as described in the Value section.
 
 - mode:
 
@@ -116,9 +120,8 @@ ddbh3_lonlat_to_h3(
 
 - new_column:
 
-  Name of the new column to create on the input data. If NULL, the
-  function will return a vector with the result. If the input already
-  has a column with this name, it is replaced by the result
+  Name of the new column to create on the input data. If the input
+  already has a column with this name, it is replaced by the result
 
 - h3_format:
 
@@ -152,13 +155,15 @@ One of the following, depending on the inputs:
 
 - vector:
 
-  If `x` is a character vector and `conn = NULL`, the function operates
-  in vectorized mode, returning a vector of the same length as `x`.
+  If `x` is a vector of indexes (character, or
+  [`bit64::integer64`](https://bit64.r-lib.org/reference/bit64-package.html))
+  and `conn = NULL`, the function operates in vectorized mode, returning
+  a vector (or a list, for functions returning several cells per index)
+  of the same length as `x`. Not every function has a vectorized mode.
 
 ## Details
 
-The three functions differ only in the output format of the H3 cell
-index:
+The two functions differ only in the output format of the H3 cell index:
 
 - `ddbh3_lonlat_to_h3()` returns H3 cell indexes as strings (e.g.
   `"8928308280fffff"`) or as unsigned 64-bit integers (`UBIGINT`)
@@ -189,7 +194,7 @@ points_tbl <- read.csv(
 ## Create a connection with spatial and h3 extensions
 conn <- ddbh3_create_conn(threads = 1)
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmpw0SMR2/duckdb
+#> ℹ /tmp/Rtmp9LrnMp/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.

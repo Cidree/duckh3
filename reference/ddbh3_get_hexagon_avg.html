@@ -177,8 +177,10 @@ resolutions</p></dd>
 
 
 <dt id="arg-conn">conn<a class="anchor" aria-label="anchor" href="#arg-conn"></a></dt>
-<dd><p>A connection object to a DuckDB database. If <code>NULL</code>, the function
-runs on a temporary DuckDB database.</p></dd>
+<dd><p>A connection object to a DuckDB database. Required when <code>x</code> is a
+table name. If <code>NULL</code> (the default), the connection of a lazy input
+(<code>tbl_lazy</code> or <code>duckspatial_df</code>) is used when there is one; otherwise
+the default connection from <code><a href="ddbh3_default_conn.html">ddbh3_default_conn()</a></code> is used.</p></dd>
 
 </dl></div>
     <div class="section level2">

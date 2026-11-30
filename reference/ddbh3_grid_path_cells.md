@@ -68,21 +68,25 @@ ddbh3_grid_path_cells(
 
 - nested:
 
-  Logical. If `TRUE`, children are returned as a nested list column (one
-  row per parent cell). If `FALSE` (default), the result is unnested so
-  each child cell occupies its own row.
+  Logical. If `TRUE`, the result is returned as a list column (one row
+  per input row). If `FALSE` (default), the list is unnested so each
+  element occupies its own row.
 
 - conn:
 
-  A connection object to a DuckDB database. If `NULL`, the function runs
-  on a temporary DuckDB database.
+  A connection object to a DuckDB database. Required when `x` is a table
+  name. If `NULL` (the default), the connection of a lazy input
+  (`tbl_lazy` or `duckspatial_df`) is used when there is one; otherwise
+  the default connection from
+  [`ddbh3_default_conn()`](https://cidree.github.io/duckh3/reference/ddbh3_default_conn.md)
+  is used.
 
 - name:
 
-  A character string of length one specifying the name of the table, or
-  a character string of length two specifying the schema and table
-  names. If `NULL` (the default), the function returns the result as an
-  `sf` object
+  A character string of length one specifying the name of the table to
+  create in `conn`. Use `"schema.table"` to create it in a schema other
+  than `main`. If `NULL` (the default), no table is written and the
+  result is returned as described in the Value section.
 
 - mode:
 
@@ -137,8 +141,11 @@ One of the following, depending on the inputs:
 
 - vector:
 
-  If `x` is a character vector and `conn = NULL`, the function operates
-  in vectorized mode, returning a vector of the same length as `x`.
+  If `x` is a vector of indexes (character, or
+  [`bit64::integer64`](https://bit64.r-lib.org/reference/bit64-package.html))
+  and `conn = NULL`, the function operates in vectorized mode, returning
+  a vector (or a list, for functions returning several cells per index)
+  of the same length as `x`. Not every function has a vectorized mode.
 
 ## Examples
 
@@ -146,8 +153,7 @@ One of the following, depending on the inputs:
 ## Load packages
 library(duckh3)
 library(duckspatial)
-library(sf)
-ddbh3_default_conn()
+ddbh3_default_conn(threads = 1)
 
 ## Create a data frame with the start and end of the path
 h3_tbl <- data.frame(
@@ -155,7 +161,7 @@ h3_tbl <- data.frame(
   h3end   = "883923d04dfffff"
 )
 
-## Get the number of cells distance between them
+## Get the cells of the path between them
 h3path_tbl <- ddbh3_grid_path_cells(
   h3_tbl,
   h3start = "h3start",
@@ -174,9 +180,9 @@ end_sf <- ddbh3_h3_to_spatial(h3_tbl, "h3end") |>
   ddbs_collect()
 
 ## Visualize the path
-plot(h3path_sf$geometry)
-plot(start_sf, add = TRUE, col = "red")
-#> Warning: ignoring all but the first attribute
-plot(end_sf, add = TRUE, col = "blue")
-#> Warning: ignoring all but the first attribute
+if (requireNamespace("sf", quietly = TRUE)) {
+  plot(sf::st_geometry(h3path_sf))
+  plot(sf::st_geometry(start_sf), add = TRUE, col = "red")
+  plot(sf::st_geometry(end_sf), add = TRUE, col = "blue")
+}
 ```

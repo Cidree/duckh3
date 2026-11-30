@@ -38,12 +38,14 @@ ddbh3_create_conn(
 
 - bigint:
 
-  String. How to handle 64-bit integers. One of "integer64" or "numeric"
+  String. How to handle 64-bit integers. One of `"integer64"` (default)
+  or `"numeric"`. Use `"integer64"`: with `"numeric"`, H3 indexes stored
+  as `UBIGINT` are silently rounded.
 
 - ...:
 
   Other parameters passed to
-  [`DBI::dbConnect()`](https://dbi.r-dbi.org/reference/dbConnect.html)
+  [`duckspatial::ddbs_create_conn()`](https://cidree.github.io/duckspatial/reference/ddbs_create_conn.html)
 
 ## Value
 
@@ -65,7 +67,7 @@ library(duckh3)
 # create a duckdb database in memory
 conn <- ddbh3_create_conn(dbdir = "memory", threads = 1)
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmpw0SMR2/duckdb
+#> ℹ /tmp/Rtmp9LrnMp/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
@@ -76,7 +78,7 @@ conn <- ddbh3_create_conn(dbdir = "memory", threads = 1)
 # create an in-memory connection with 1 thread and 2GB memory limit
 conn <- ddbh3_create_conn(threads = 1, memory_limit_gb = 2)
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmpw0SMR2/duckdb
+#> ℹ /tmp/Rtmp9LrnMp/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.

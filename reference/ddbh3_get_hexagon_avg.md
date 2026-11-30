@@ -26,8 +26,12 @@ ddbh3_get_hexagon_edge_length_avg(resolution = 8, unit = "m", conn = NULL)
 
 - conn:
 
-  A connection object to a DuckDB database. If `NULL`, the function runs
-  on a temporary DuckDB database.
+  A connection object to a DuckDB database. Required when `x` is a table
+  name. If `NULL` (the default), the connection of a lazy input
+  (`tbl_lazy` or `duckspatial_df`) is used when there is one; otherwise
+  the default connection from
+  [`ddbh3_default_conn()`](https://cidree.github.io/duckh3/reference/ddbh3_default_conn.md)
+  is used.
 
 ## Value
 

@@ -166,7 +166,7 @@ grid distances (k-rings and hollow rings).</p>
 <span>  mode <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  nested <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  safe <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  safe <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  quiet <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -194,7 +194,7 @@ grid distances (k-rings and hollow rings).</p>
 <span>  mode <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  nested <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  safe <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  safe <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  quiet <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -227,7 +227,8 @@ grid distances (k-rings and hollow rings).</p>
 
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
-<dd><p>Integer. The grid distance (number of neighbor hops). Defaults to <code>1</code>.</p></dd>
+<dd><p>Integer. The grid distance (number of neighbor hops), between 0 and
+1500. Defaults to <code>1</code>.</p></dd>
 
 
 <dt id="arg-h-">h3<a class="anchor" aria-label="anchor" href="#arg-h-"></a></dt>
@@ -236,21 +237,22 @@ H3 unsigned 64-bit integers (<code>UBIGINT</code>)</p></dd>
 
 
 <dt id="arg-new-column">new_column<a class="anchor" aria-label="anchor" href="#arg-new-column"></a></dt>
-<dd><p>Name of the new column to create on the input data. If NULL,
-the function will return a vector with the result. If the input already has a
-column with this name, it is replaced by the result</p></dd>
+<dd><p>Name of the new column to create on the input data. If the
+input already has a column with this name, it is replaced by the result</p></dd>
 
 
 <dt id="arg-conn">conn<a class="anchor" aria-label="anchor" href="#arg-conn"></a></dt>
-<dd><p>A connection object to a DuckDB database. If <code>NULL</code>, the function
-runs on a temporary DuckDB database.</p></dd>
+<dd><p>A connection object to a DuckDB database. Required when <code>x</code> is a
+table name. If <code>NULL</code> (the default), the connection of a lazy input
+(<code>tbl_lazy</code> or <code>duckspatial_df</code>) is used when there is one; otherwise
+the default connection from <code><a href="ddbh3_default_conn.html">ddbh3_default_conn()</a></code> is used.</p></dd>
 
 
 <dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
-<dd><p>A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If <code>NULL</code> (the default), the function returns the result as an
-<code>sf</code> object</p></dd>
+<dd><p>A character string of length one specifying the name of the table
+to create in <code>conn</code>. Use <code>"schema.table"</code> to create it in a schema
+other than <code>main</code>. If <code>NULL</code> (the default), no table is written and the
+result is returned as described in the Value section.</p></dd>
 
 
 <dt id="arg-mode">mode<a class="anchor" aria-label="anchor" href="#arg-mode"></a></dt>
@@ -263,9 +265,9 @@ otherwise.</p></dd>
 
 
 <dt id="arg-nested">nested<a class="anchor" aria-label="anchor" href="#arg-nested"></a></dt>
-<dd><p>Logical. If <code>TRUE</code>, children are returned as a nested list
-column (one row per parent cell). If <code>FALSE</code> (default), the result is
-unnested so each child cell occupies its own row.</p></dd>
+<dd><p>Logical. If <code>TRUE</code>, the result is returned as a list column
+(one row per input row). If <code>FALSE</code> (default), the list is unnested so
+each element occupies its own row.</p></dd>
 
 
 <dt id="arg-overwrite">overwrite<a class="anchor" aria-label="anchor" href="#arg-overwrite"></a></dt>
@@ -274,10 +276,10 @@ to <code>FALSE</code>. This argument is ignored when <code>name</code> is <code>
 
 
 <dt id="arg-safe">safe<a class="anchor" aria-label="anchor" href="#arg-safe"></a></dt>
-<dd><p>A logical value. If <code>TRUE</code> (default), uses safe algorithms
-that correctly handle pentagonal distortion. If <code>FALSE</code>, uses faster
-unsafe algorithms which may fail or produce incorrect results near
-pentagons.</p></dd>
+<dd><p>Logical. If <code>TRUE</code> (default), uses the safe algorithm, which
+correctly handles pentagons. If <code>FALSE</code>, uses the faster unsafe algorithm,
+which returns no cells when it hits a pentagon (so, with <code>nested = FALSE</code>,
+those rows are dropped).</p></dd>
 
 
 <dt id="arg-quiet">quiet<a class="anchor" aria-label="anchor" href="#arg-quiet"></a></dt>
@@ -305,8 +307,10 @@ and the function adds a column. <code>mode</code> is ignored in this case.</p></
 and <code>TRUE</code> is returned invisibly.</p></dd>
 
 <dt>vector</dt>
-<dd><p>If <code>x</code> is a character vector and <code>conn = NULL</code>, the function operates
-in vectorized mode, returning a vector of the same length as <code>x</code>.</p></dd>
+<dd><p>If <code>x</code> is a vector of indexes (character, or <code><a href="https://bit64.r-lib.org/reference/bit64-package.html" class="external-link">bit64::integer64</a></code>)
+and <code>conn = NULL</code>, the function operates in vectorized mode, returning a
+vector (or a list, for functions returning several cells per index) of the
+same length as <code>x</code>. Not every function has a vectorized mode.</p></dd>
 
 
 </dl></div>
@@ -314,8 +318,9 @@ in vectorized mode, returning a vector of the same length as <code>x</code>.</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>These functions differ in how they traverse and select neighborhood cells:</p><ul><li><p><strong><code>ddbh3_grid_disk()</code></strong>: Returns all H3 cells within a grid distance
 <code>k</code> from the origin cell (inclusive of all rings from distance 0 up to <code>k</code>).</p></li>
-<li><p><strong><code>dbh3_grid_disk_distances()</code></strong>: Similar to grid disk, but leverages the
-underlying distance-aware function variant to extract neighborhood cells.</p></li>
+<li><p><strong><code>ddbh3_grid_disk_distances()</code></strong>: Returns the same cells as
+<code>ddbh3_grid_disk()</code>, computed with the distance-aware variant of the
+algorithm (the cells are ordered by distance to the origin, from 0 to <code>k</code>).</p></li>
 <li><p><strong><code>ddbh3_grid_ring()</code></strong>: Returns only the exact hollow ring of H3 cells
 located at the specific distance <code>k</code> from the origin cell, excluding
 all inner cells.</p></li>
@@ -346,6 +351,42 @@ all inner cells.</p></li>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 8</span>     2     2  29.2  61.9 C        864221ac7ffffff 864221ac7ffffff</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 9</span>     2     2  29.2  61.9 C        864221ac7ffffff 864221af7ffffff</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">10</span>     2     2  29.2  61.9 C        864221ac7ffffff 864221ad7ffffff</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ more rows</span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Same cells, computed with the distance-aware algorithm</span></span></span>
+<span class="r-in"><span><span class="fu">ddbh3_grid_disk_distances</span><span class="op">(</span><span class="va">points_tbl</span>, k <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A query:  ?? x 7</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        X    id   lat   lon category h3string        h3neighbors    </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>          </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 1</span>     1     1 -<span style="color: #BB0000;">43.1</span>  16.2 B        86d02dcc7ffffff 86d02dcc7ffffff</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 2</span>     1     1 -<span style="color: #BB0000;">43.1</span>  16.2 B        86d02dcc7ffffff 86d02dcf7ffffff</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 3</span>     1     1 -<span style="color: #BB0000;">43.1</span>  16.2 B        86d02dcc7ffffff 86d02dcd7ffffff</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 4</span>     1     1 -<span style="color: #BB0000;">43.1</span>  16.2 B        86d02dcc7ffffff 86d02dcdfffffff</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 5</span>     1     1 -<span style="color: #BB0000;">43.1</span>  16.2 B        86d02dcc7ffffff 86d02dccfffffff</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 6</span>     1     1 -<span style="color: #BB0000;">43.1</span>  16.2 B        86d02dcc7ffffff 86d02dcefffffff</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 7</span>     1     1 -<span style="color: #BB0000;">43.1</span>  16.2 B        86d02dcc7ffffff 86d02dce7ffffff</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 8</span>     2     2  29.2  61.9 C        864221ac7ffffff 864221ac7ffffff</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 9</span>     2     2  29.2  61.9 C        864221ac7ffffff 864221af7ffffff</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">10</span>     2     2  29.2  61.9 C        864221ac7ffffff 864221ad7ffffff</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ more rows</span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Only the cells at exactly k = 2 steps (hollow ring), nested</span></span></span>
+<span class="r-in"><span><span class="fu">ddbh3_grid_ring</span><span class="op">(</span><span class="va">points_tbl</span>, k <span class="op">=</span> <span class="fl">2</span>, nested <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A query:  ?? x 7</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># Database: DuckDB 2.0.1 [unknown@Linux 7.0.0-1020-azure:R 4.6.2/:memory:]</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        X    id    lat    lon category h3string        h3neighbors</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;int&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;list&gt;</span>     </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 1</span>     1     1 -<span style="color: #BB0000;">43.1</span>   16.2  B        86d02dcc7ffffff <span style="color: #949494;">&lt;chr [12]&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 2</span>     2     2  29.2   61.9  C        864221ac7ffffff <span style="color: #949494;">&lt;chr [12]&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 3</span>     3     3 -<span style="color: #BB0000;">20.7</span>   51.3  C        86a20e8f7ffffff <span style="color: #949494;">&lt;chr [12]&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 4</span>     4     4  50.9  -<span style="color: #BB0000;">14.0</span>  B        86181c6cfffffff <span style="color: #949494;">&lt;chr [12]&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 5</span>     5     5 -<span style="color: #BB0000;">57.6</span>    8.71 C        86e6cece7ffffff <span style="color: #949494;">&lt;chr [12]&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 6</span>     6     6 -<span style="color: #BB0000;">56.2</span>   21.5  B        86e69d237ffffff <span style="color: #949494;">&lt;chr [12]&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 7</span>     7     7 -<span style="color: #BB0000;">33.7</span>  -<span style="color: #BB0000;">17.0</span>  C        86c188077ffffff <span style="color: #949494;">&lt;chr [12]&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 8</span>     8     8 -<span style="color: #BB0000;">32.7</span>  -<span style="color: #BB0000;">31.9</span>  A        86c52b36fffffff <span style="color: #949494;">&lt;chr [12]&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 9</span>     9     9  -<span style="color: #BB0000;">7.39</span>  39.0  C        867b6b577ffffff <span style="color: #949494;">&lt;chr [12]&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">10</span>    10    10  10.0  -<span style="color: #BB0000;">89.9</span>  A        866d424afffffff <span style="color: #949494;">&lt;chr [12]&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ more rows</span></span>
 </code></pre></div>
     </div>

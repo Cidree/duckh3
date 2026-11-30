@@ -12,7 +12,7 @@ CRAN release: 2026-10-11
 
 ### ENHANCEMENTS
 
-- Functions in vetorized mode automatically parse to UBIGINT when the
+- Functions in vectorized mode automatically parse to UBIGINT when the
   input is a numeric vector.
 
 - Error message on wrong CRS is now displayed correctly
