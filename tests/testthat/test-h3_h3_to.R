@@ -638,7 +638,10 @@ testthat::describe("ddbh3_strings_to_bigint() arguments work", {
 
   testthat::it("returns numeric", {
     ## Create a conn
-    conn_test <- ddbh3_create_conn(threads = 1, bigint = "numeric")
+    expect_warning(
+      conn_test <- ddbh3_create_conn(threads = 1, bigint = "numeric"),
+      "integer64"
+    )
     ## Check class
     res <- ddbh3_strings_to_bigint(dplyr::collect(test_data), conn = conn_test)
     expect_s3_class(res, "tbl_duckdb_connection")
@@ -1356,6 +1359,30 @@ describe("ddbh3_h3_to_points() errors", {
     expect_error(ddbh3_h3_to_points(test_data, conn = 999))
     expect_error(ddbh3_h3_to_points(test_data, overwrite = 999))
     expect_error(ddbh3_h3_to_points(test_data, quiet = 999))
+  })
+
+})
+
+
+# Regressions (review, Nov 2026) ------------------------------------------------
+
+testthat::describe("H3 to spatial regressions", {
+
+  testthat::it("accepts integer64 vectors in vectorized mode", {
+    h3_int <- ddbh3_strings_to_bigint("8a1fb46622dffff")
+    expect_length(ddbh3_h3_to_spatial(h3_int), 1)
+    expect_length(ddbh3_h3_to_points(h3_int), 1)
+  })
+
+  testthat::it("stores hexagons from a projected input as EPSG:4326", {
+    conn <- reset_conn_alt()
+    sf_3857 <- sf::st_as_sf(
+      data.frame(h3string = "8a1fb46622dffff", x = 0, y = 0),
+      coords = c("x", "y"), crs = 3857
+    )
+    ddbh3_h3_to_spatial(sf_3857, conn = conn, name = "hexs", quiet = TRUE)
+    geom_type <- DBI::dbGetQuery(conn, "SELECT typeof(geometry) AS t FROM hexs")$t
+    expect_match(geom_type, "4326")
   })
 
 })

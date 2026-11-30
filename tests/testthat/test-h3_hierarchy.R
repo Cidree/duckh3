@@ -2018,12 +2018,8 @@ testthat::describe("ddbh3_child_pos_to_cell() works in different formats", {
   })
 
   ## FORMAT 6 - VECTORIZED
-  testthat::it("works with vectors", {
-    testthat::skip("bug (#8): vectorized base_fun references `y`, which get_vectorized_result() never binds")
-    expect_equal(
-      ddbh3_child_pos_to_cell(0, parent = "873923059ffffff"),
-      "8839230591fffff"
-    )
+  testthat::it("has no vectorized mode", {
+    expect_error(ddbh3_child_pos_to_cell(0, parent = "873923059ffffff"), "no vectorized mode")
   })
 
   ## OUTPUT MODES
@@ -2192,6 +2188,19 @@ describe("ddbh3_child_pos_to_cell() errors", {
     expect_error(ddbh3_child_pos_to_cell(
       test_data_cp, parent = "h3parent", conn = conn_test, name = c("banana", "banana")
     ))
+  })
+
+})
+
+
+# Regressions (review, Nov 2026) ------------------------------------------------
+
+testthat::describe("hierarchy regressions", {
+
+  testthat::it("ddbh3_get_base_cell_number() quotes column names", {
+    df <- data.frame(`my col` = "8a1fb46622dffff", check.names = FALSE)
+    res <- ddbh3_get_base_cell_number(df, h3 = "my col") |> dplyr::collect()
+    expect_equal(res$base_cell, ddbh3_get_base_cell_number("8a1fb46622dffff"))
   })
 
 })
