@@ -86,13 +86,15 @@ ddbh3_create_conn <- function(
 #' @param ... Additional parameters to pass to [duckspatial::ddbs_create_conn()]
 #' (e.g. `threads`). If a default connection already exists, `threads` and
 #' `memory_limit_gb` are applied to it, and the rest are ignored with a warning.
+#' `bigint` is always ignored (with a warning).
 #'
 #' @details
 #' The default connection is shared with `duckspatial` (it is stored in
 #' `options("duckspatial_conn")`). It always uses `bigint = "integer64"`, so
 #' H3 indexes stored as `UBIGINT` are not rounded: if `duckspatial` already
 #' created a default connection with `bigint = "numeric"`, it is replaced with
-#' a warning.
+#' a warning. The old connection is not closed, so lazy tables that use it
+#' keep working.
 #'
 #' @returns Invisibly, the default `duckdb_connection`
 #'
@@ -110,6 +112,16 @@ ddbh3_default_conn <- function(
 ) {
   conn <- getOption("duckspatial_conn", NULL)
 
+  # The default connection always uses bigint = "integer64"
+  dots <- list(...)
+  if ("bigint" %in% names(dots)) {
+    cli::cli_warn(c(
+      "{.arg bigint} is ignored: the default connection always uses {.code bigint = \"integer64\"}.",
+      "i" = "Use {.fn ddbh3_create_conn} to create a connection with other settings."
+    ))
+    dots$bigint <- NULL
+  }
+
   # Check if existing connection is still valid
 
   if (!is.null(conn)) {
@@ -125,6 +137,7 @@ ddbh3_default_conn <- function(
     cli::cli_warn(c(
       "The existing default connection uses {.code bigint = \"{conn@bigint}\"}, which rounds H3 indexes.",
       "i" = "Replacing it with a new default connection that uses {.code bigint = \"integer64\"}.",
+      "i" = "The old connection is not closed, so lazy tables that use it keep working.",
       "i" = "Call {.fn ddbh3_default_conn} before any {.pkg duckspatial} function to avoid this."
     ))
     conn <- NULL
@@ -132,8 +145,7 @@ ddbh3_default_conn <- function(
 
   # If a connection already exists, apply the settings that can be changed on
   # it (threads, memory limit) and warn about the rest
-  if (!is.null(conn) && ...length() > 0) {
-    dots <- list(...)
+  if (!is.null(conn) && length(dots) > 0) {
     duckspatial::ddbs_set_resources(
       conn, threads = dots$threads, memory_limit_gb = dots$memory_limit_gb
     )
@@ -148,10 +160,9 @@ ddbh3_default_conn <- function(
 
   # Create new connection if needed
   if (is.null(conn) && create) {
-    conn <- duckspatial::ddbs_create_conn(
-      dbdir = "memory", 
-      bigint = "integer64",
-      ...
+    conn <- do.call(
+      duckspatial::ddbs_create_conn,
+      c(list(dbdir = "memory", bigint = "integer64"), dots)
     )
     options(duckspatial_conn = conn)
   }

@@ -1353,3 +1353,18 @@ testthat::describe("ddbh3_vertex_to_spatial() with nested vertexes", {
   })
 
 })
+
+
+# Regressions (second review, Nov 2026) -------------------------------------------
+
+testthat::describe("vertex regressions (2)", {
+
+  testthat::it("ddbh3_h3_to_vertexes() works inside mutate()", {
+    res <- data.frame(h3string = "8928308280fffff") |>
+      ddbh3_get_resolution() |>
+      dplyr::mutate(v = ddbh3_h3_to_vertexes(h3string)) |>
+      dplyr::collect()
+    expect_equal(res$v[[1]], ddbh3_h3_to_vertexes("8928308280fffff")[[1]])
+  })
+
+})

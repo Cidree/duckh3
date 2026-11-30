@@ -21,8 +21,7 @@
 #' library(duckspatial)
 #' library(dplyr)
 #' 
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #' 
 #' ## Load example data
@@ -57,7 +56,6 @@ ddbh3_get_resolution <- function(
   
   # 0. Handle function-specific errors
   duckspatial:::assert_character_scalar(h3, "h3")
-  duckspatial:::assert_character_scalar(new_column, "new_column")
 
 
   # 1. Build parameters string

@@ -25,7 +25,7 @@ testthat::describe("ddbh3_lonlat_to_h3() works in different formats", {
   ## FORMAT 1 - TBL_DUCKDB_CONNECTION
   testthat::it("returns the correct data for tbl_duckdb_connection", {
     ## Check class
-    res <- ddbh3_lonlat_to_h3(test_data)
+    res <- ddbh3_lonlat_to_h3(test_data, resolution = 8)
     expect_s3_class(res, "tbl_duckdb_connection")
     ## Check type
     res_col <- dplyr::collect(res)
@@ -37,7 +37,7 @@ testthat::describe("ddbh3_lonlat_to_h3() works in different formats", {
   testthat::it("returns the correct data for data.frame", {
     ## Check class
     test_data_df <- dplyr::collect(test_data)
-    res <- ddbh3_lonlat_to_h3(test_data_df)
+    res <- ddbh3_lonlat_to_h3(test_data_df, resolution = 8)
     expect_s3_class(res, "tbl_duckdb_connection")
     ## Check type
     res_col <- dplyr::collect(res)
@@ -56,7 +56,7 @@ testthat::describe("ddbh3_lonlat_to_h3() works in different formats", {
         remove = FALSE
       )
     ## Check class
-    res <- ddbh3_lonlat_to_h3(test_data_sf)
+    res <- ddbh3_lonlat_to_h3(test_data_sf, resolution = 8)
     expect_s3_class(res, "duckspatial_df")
     ## Check type
     res_col <- dplyr::collect(res)
@@ -71,7 +71,7 @@ testthat::describe("ddbh3_lonlat_to_h3() works in different formats", {
       dplyr::collect() |>
       duckspatial::ddbs_as_points(coords = c("lon", "lat"), crs = 4326, remove = FALSE)
     ## Check class
-    res <- ddbh3_lonlat_to_h3(test_data_ddbs)
+    res <- ddbh3_lonlat_to_h3(test_data_ddbs, resolution = 8)
     expect_s3_class(res, "duckspatial_df")
     ## Check type
     res_col <- dplyr::collect(res)
@@ -94,7 +94,7 @@ testthat::describe("ddbh3_lonlat_to_h3() works in different formats", {
     ## Store table in connection
     duckspatial::ddbs_write_table(conn_test, test_data_sf, "sf_pts")
     ## Apply operation
-    res <- ddbh3_lonlat_to_h3("sf_pts", conn = conn_test)
+    res <- ddbh3_lonlat_to_h3("sf_pts", resolution = 8, conn = conn_test)
     ## Check type
     res_col <- dplyr::collect(res)
     expect_in("h3string", colnames(res_col))
@@ -108,14 +108,14 @@ testthat::describe("ddbh3_lonlat_to_h3() works in different formats", {
     test_data_sf   <- sf::st_as_sf(test_data_df, coords = c("lon", "lat"), crs = 4326, remove = FALSE)
     test_data_ddbs <- duckspatial::as_duckspatial_df(test_data_sf)
     ## Non-spatial input: always lazy, mode is ignored
-    expect_s3_class(ddbh3_lonlat_to_h3(test_data_df, mode = "sf"), "tbl_duckdb_connection")
+    expect_s3_class(ddbh3_lonlat_to_h3(test_data_df, resolution = 8, mode = "sf"), "tbl_duckdb_connection")
     ## Spatial input
-    output_ddbs <- ddbh3_lonlat_to_h3(test_data_sf, mode = "duckspatial")
-    output_sf   <- ddbh3_lonlat_to_h3(test_data_sf, mode = "sf")
+    output_ddbs <- ddbh3_lonlat_to_h3(test_data_sf, resolution = 8, mode = "duckspatial")
+    output_sf   <- ddbh3_lonlat_to_h3(test_data_sf, resolution = 8, mode = "sf")
     expect_s3_class(output_ddbs, "duckspatial_df")
     expect_s3_class(output_sf, "sf")
     expect_equal(duckspatial::ddbs_collect(output_ddbs), output_sf, ignore_attr = "class")
-    expect_s3_class(ddbh3_lonlat_to_h3(test_data_ddbs, mode = "sf"), "sf")
+    expect_s3_class(ddbh3_lonlat_to_h3(test_data_ddbs, resolution = 8, mode = "sf"), "sf")
   })
 
 })
@@ -173,7 +173,7 @@ testthat::describe("ddbh3_lonlat_to_h3() arguments work", {
     test_data_mod <- test_data |>
       dplyr::rename(longitude = lon)
     ## Apply operation with new lon column name
-    res <- ddbh3_lonlat_to_h3(test_data_mod, lon = "longitude")
+    res <- ddbh3_lonlat_to_h3(test_data_mod, resolution = 8, lon = "longitude")
     ## Check type
     res_col <- dplyr::collect(res)
     expect_in("h3string", colnames(res_col))
@@ -186,7 +186,7 @@ testthat::describe("ddbh3_lonlat_to_h3() arguments work", {
     test_data_mod <- test_data |>
       dplyr::rename(latitude = lat)
     ## Apply operation with new lat column name
-    res <- ddbh3_lonlat_to_h3(test_data_mod, lat = "latitude")
+    res <- ddbh3_lonlat_to_h3(test_data_mod, resolution = 8, lat = "latitude")
     ## Check type
     res_col <- dplyr::collect(res)
     expect_in("h3string", colnames(res_col))
@@ -205,7 +205,7 @@ testthat::describe("ddbh3_lonlat_to_h3() arguments work", {
 
   ## ARGUMENT 4 - NEW_COLUMN
   testthat::it("new_column argument works", {
-    res <- ddbh3_lonlat_to_h3(test_data, new_column = "res")
+    res <- ddbh3_lonlat_to_h3(test_data, resolution = 8, new_column = "res")
     expect_true("res" %in% colnames(res))
     res_col <- dplyr::collect(res)
     expect_in("res", colnames(res_col))
@@ -215,11 +215,11 @@ testthat::describe("ddbh3_lonlat_to_h3() arguments work", {
   ## ARGUMENT 5 - H3_FORMAT
   testthat::it("h3_format argument works", {
     ## string format returns character
-    res_string <- ddbh3_lonlat_to_h3(test_data, h3_format = "string")
+    res_string <- ddbh3_lonlat_to_h3(test_data, resolution = 8, h3_format = "string")
     res_string_col <- dplyr::collect(res_string)
     expect_type(res_string_col$h3string, "character")
     ## bigint format returns integer64
-    res_bigint <- ddbh3_lonlat_to_h3(test_data, h3_format = "bigint")
+    res_bigint <- ddbh3_lonlat_to_h3(test_data, resolution = 8, h3_format = "bigint")
     res_bigint_col <- dplyr::collect(res_bigint)
     expect_true(inherits(res_bigint_col$h3string, "integer64"))
   })
@@ -230,14 +230,14 @@ testthat::describe("ddbh3_lonlat_to_h3() arguments work", {
     conn_test <- reset_conn_alt()
     ## Apply operation with connection
     expect_message(ddbh3_lonlat_to_h3(
-      dplyr::collect(test_data),
+      dplyr::collect(test_data), resolution = 8,
       new_column = "res",
       conn = conn_test,
       name = "test_data_tbl"
     ))
     ## Apply operation with connection, quiet
     expect_no_message(ddbh3_lonlat_to_h3(
-      dplyr::collect(test_data),
+      dplyr::collect(test_data), resolution = 8,
       new_column = "res",
       conn = conn_test,
       name = "test_data_tbl2",
@@ -245,14 +245,14 @@ testthat::describe("ddbh3_lonlat_to_h3() arguments work", {
     ))
     ## Doesn't overwrite existing table
     expect_error(ddbh3_lonlat_to_h3(
-      dplyr::collect(test_data),
+      dplyr::collect(test_data), resolution = 8,
       new_column = "res",
       conn = conn_test,
       name = "test_data_tbl"
     ))
     ## Overwrites existing table when overwrite = TRUE
     expect_true(ddbh3_lonlat_to_h3(
-      dplyr::collect(test_data),
+      dplyr::collect(test_data), resolution = 8,
       new_column = "res",
       conn = conn_test,
       name = "test_data_tbl",
@@ -273,15 +273,15 @@ describe("errors", {
 
   ## Tests
   it("requires lon argument as character", {
-    expect_error(ddbh3_lonlat_to_h3(test_data, lon = NULL))
-    expect_error(ddbh3_lonlat_to_h3(test_data, lon = TRUE))
-    expect_error(ddbh3_lonlat_to_h3(test_data, lon = 2))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, lon = NULL))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, lon = TRUE))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, lon = 2))
   })
 
   it("requires lat argument as character", {
-    expect_error(ddbh3_lonlat_to_h3(test_data, lat = NULL))
-    expect_error(ddbh3_lonlat_to_h3(test_data, lat = TRUE))
-    expect_error(ddbh3_lonlat_to_h3(test_data, lat = 2))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, lat = NULL))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, lat = TRUE))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, lat = 2))
   })
 
   it("requires resolution to be an integer scalar", {
@@ -297,43 +297,43 @@ describe("errors", {
   })
 
   it("requires h3_format to be a valid option", {
-    expect_error(ddbh3_lonlat_to_h3(test_data, h3_format = "invalid"))
-    expect_error(ddbh3_lonlat_to_h3(test_data, h3_format = 999))
-    expect_error(ddbh3_lonlat_to_h3(test_data, h3_format = NULL))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, h3_format = "invalid"))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, h3_format = 999))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, h3_format = NULL))
   })
 
   it("requires new_column argument as character", {
-    expect_error(ddbh3_lonlat_to_h3(test_data, new_column = NULL))
-    expect_error(ddbh3_lonlat_to_h3(test_data, new_column = FALSE))
-    expect_error(ddbh3_lonlat_to_h3(test_data, new_column = 25))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, new_column = NULL))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, new_column = FALSE))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, new_column = 25))
   })
 
   it("requires connection when using table names", {
-    expect_error(ddbh3_lonlat_to_h3("test_data_tbl", conn = NULL))
+    expect_error(ddbh3_lonlat_to_h3("test_data_tbl", resolution = 8, conn = NULL))
   })
 
   it("validates x argument type", {
-    expect_error(ddbh3_lonlat_to_h3(x = 999))
+    expect_error(ddbh3_lonlat_to_h3(resolution = 8, x = 999))
   })
 
   it("validates conn argument type", {
-    expect_error(ddbh3_lonlat_to_h3(test_data, conn = 999))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, conn = 999))
   })
 
   it("validates overwrite argument type", {
-    expect_error(ddbh3_lonlat_to_h3(test_data, overwrite = 999))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, overwrite = 999))
   })
 
   it("validates quiet argument type", {
-    expect_error(ddbh3_lonlat_to_h3(test_data, quiet = 999))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, quiet = 999))
   })
 
   it("validates table name exists", {
-    expect_error(ddbh3_lonlat_to_h3(x = "999", conn = conn_test))
+    expect_error(ddbh3_lonlat_to_h3(resolution = 8, x = "999", conn = conn_test))
   })
 
   it("requires name to be single character string", {
-    expect_error(ddbh3_lonlat_to_h3(test_data, conn = conn_test, name = c('banana', 'banana')))
+    expect_error(ddbh3_lonlat_to_h3(test_data, resolution = 8, conn = conn_test, name = c('banana', 'banana')))
   })
 
 })
@@ -348,7 +348,7 @@ testthat::describe("ddbh3_lonlat_to_spatial() works in different formats", {
   ## FORMAT 1 - TBL_DUCKDB_CONNECTION
   testthat::it("returns the correct data for tbl_duckdb_connection", {
     ## Check class
-    res <- ddbh3_lonlat_to_spatial(test_data)
+    res <- ddbh3_lonlat_to_spatial(test_data, resolution = 8)
     expect_s3_class(res, "duckspatial_df")
     ## Check type
     res_col <- dplyr::collect(res)
@@ -359,7 +359,7 @@ testthat::describe("ddbh3_lonlat_to_spatial() works in different formats", {
   testthat::it("returns the correct data for data.frame", {
     ## Check class
     test_data_df <- dplyr::collect(test_data)
-    res <- ddbh3_lonlat_to_spatial(test_data_df)
+    res <- ddbh3_lonlat_to_spatial(test_data_df, resolution = 8)
     expect_s3_class(res, "duckspatial_df")
     ## Check type
     res_col <- dplyr::collect(res)
@@ -377,7 +377,7 @@ testthat::describe("ddbh3_lonlat_to_spatial() works in different formats", {
         remove = FALSE
       )
     ## Check class
-    res <- ddbh3_lonlat_to_spatial(test_data_sf)
+    res <- ddbh3_lonlat_to_spatial(test_data_sf, resolution = 8)
     expect_s3_class(res, "duckspatial_df")
     ## Check type
     res_col <- dplyr::collect(res)
@@ -387,7 +387,7 @@ testthat::describe("ddbh3_lonlat_to_spatial() works in different formats", {
   ## FORMAT 4 - DUCKSPATIAL_DF
   testthat::it("returns the correct data for duckspatial_df", {
     ## Check class
-    res <- ddbh3_lonlat_to_spatial(test_data)
+    res <- ddbh3_lonlat_to_spatial(test_data, resolution = 8)
     expect_s3_class(res, "duckspatial_df")
     ## Check type
     res_col <- dplyr::collect(res)
@@ -409,7 +409,7 @@ testthat::describe("ddbh3_lonlat_to_spatial() works in different formats", {
     ## Store table in connection
     duckspatial::ddbs_write_table(conn_test, test_data_sf, "sf_pts")
     ## Apply operation
-    res <- ddbh3_lonlat_to_spatial("sf_pts", conn = conn_test)
+    res <- ddbh3_lonlat_to_spatial("sf_pts", resolution = 8, conn = conn_test)
     ## Check class
     expect_s3_class(res, "duckspatial_df")
     ## Check geometry
@@ -424,13 +424,13 @@ testthat::describe("ddbh3_lonlat_to_spatial() works in different formats", {
     test_data_sf   <- sf::st_as_sf(test_data_df, coords = c("lon", "lat"), crs = 4326, remove = FALSE)
     test_data_ddbs <- duckspatial::as_duckspatial_df(test_data_sf)
     ## Builds geometries, so the output is spatial for any input
-    output_ddbs <- ddbh3_lonlat_to_spatial(test_data_df, mode = "duckspatial")
-    output_sf   <- ddbh3_lonlat_to_spatial(test_data_df, mode = "sf")
+    output_ddbs <- ddbh3_lonlat_to_spatial(test_data_df, resolution = 8, mode = "duckspatial")
+    output_sf   <- ddbh3_lonlat_to_spatial(test_data_df, resolution = 8, mode = "sf")
     expect_s3_class(output_ddbs, "duckspatial_df")
     expect_s3_class(output_sf, "sf")
     expect_equal(duckspatial::ddbs_collect(output_ddbs), output_sf, ignore_attr = "class")
-    expect_s3_class(ddbh3_lonlat_to_spatial(test_data_sf, mode = "sf"), "sf")
-    expect_s3_class(ddbh3_lonlat_to_spatial(test_data_ddbs, mode = "sf"), "sf")
+    expect_s3_class(ddbh3_lonlat_to_spatial(test_data_sf, resolution = 8, mode = "sf"), "sf")
+    expect_s3_class(ddbh3_lonlat_to_spatial(test_data_ddbs, resolution = 8, mode = "sf"), "sf")
   })
 
 })
@@ -476,7 +476,7 @@ testthat::describe("ddbh3_lonlat_to_spatial() arguments work", {
     test_data_mod <- test_data |>
       dplyr::rename(longitude = lon)
     ## Apply operation with new lon column name
-    res <- ddbh3_lonlat_to_spatial(test_data_mod, lon = "longitude")
+    res <- ddbh3_lonlat_to_spatial(test_data_mod, resolution = 8, lon = "longitude")
     ## Check class and geometry
     expect_s3_class(res, "duckspatial_df")
     res_col <- dplyr::collect(res)
@@ -489,7 +489,7 @@ testthat::describe("ddbh3_lonlat_to_spatial() arguments work", {
     test_data_mod <- test_data |>
       dplyr::rename(latitude = lat)
     ## Apply operation with new lat column name
-    res <- ddbh3_lonlat_to_spatial(test_data_mod, lat = "latitude")
+    res <- ddbh3_lonlat_to_spatial(test_data_mod, resolution = 8, lat = "latitude")
     ## Check class and geometry
     expect_s3_class(res, "duckspatial_df")
     res_col <- dplyr::collect(res)
@@ -513,26 +513,26 @@ testthat::describe("ddbh3_lonlat_to_spatial() arguments work", {
     conn_test <- reset_conn_alt()
     ## Apply operation with connection
     expect_message(ddbh3_lonlat_to_spatial(
-      dplyr::collect(test_data),
+      dplyr::collect(test_data), resolution = 8,
       conn = conn_test,
       name = "test_data_tbl"
     ))
     ## Apply operation with connection, quiet
     expect_no_message(ddbh3_lonlat_to_spatial(
-      dplyr::collect(test_data),
+      dplyr::collect(test_data), resolution = 8,
       conn = conn_test,
       name = "test_data_tbl2",
       quiet = TRUE
     ))
     ## Doesn't overwrite existing table
     expect_error(ddbh3_lonlat_to_spatial(
-      dplyr::collect(test_data),
+      dplyr::collect(test_data), resolution = 8,
       conn = conn_test,
       name = "test_data_tbl"
     ))
     ## Overwrites existing table when overwrite = TRUE
     expect_true(ddbh3_lonlat_to_spatial(
-      dplyr::collect(test_data),
+      dplyr::collect(test_data), resolution = 8,
       conn = conn_test,
       name = "test_data_tbl",
       overwrite = TRUE
@@ -552,15 +552,15 @@ describe("errors", {
 
   ## Tests
   it("requires lon argument as character", {
-    expect_error(ddbh3_lonlat_to_spatial(test_data, lon = NULL))
-    expect_error(ddbh3_lonlat_to_spatial(test_data, lon = TRUE))
-    expect_error(ddbh3_lonlat_to_spatial(test_data, lon = 2))
+    expect_error(ddbh3_lonlat_to_spatial(test_data, resolution = 8, lon = NULL))
+    expect_error(ddbh3_lonlat_to_spatial(test_data, resolution = 8, lon = TRUE))
+    expect_error(ddbh3_lonlat_to_spatial(test_data, resolution = 8, lon = 2))
   })
 
   it("requires lat argument as character", {
-    expect_error(ddbh3_lonlat_to_spatial(test_data, lat = NULL))
-    expect_error(ddbh3_lonlat_to_spatial(test_data, lat = TRUE))
-    expect_error(ddbh3_lonlat_to_spatial(test_data, lat = 2))
+    expect_error(ddbh3_lonlat_to_spatial(test_data, resolution = 8, lat = NULL))
+    expect_error(ddbh3_lonlat_to_spatial(test_data, resolution = 8, lat = TRUE))
+    expect_error(ddbh3_lonlat_to_spatial(test_data, resolution = 8, lat = 2))
   })
 
   it("requires resolution to be an integer scalar", {
@@ -576,31 +576,31 @@ describe("errors", {
   })
 
   it("requires connection when using table names", {
-    expect_error(ddbh3_lonlat_to_spatial("test_data_tbl", conn = NULL))
+    expect_error(ddbh3_lonlat_to_spatial("test_data_tbl", resolution = 8, conn = NULL))
   })
 
   it("validates x argument type", {
-    expect_error(ddbh3_lonlat_to_spatial(x = 999))
+    expect_error(ddbh3_lonlat_to_spatial(resolution = 8, x = 999))
   })
 
   it("validates conn argument type", {
-    expect_error(ddbh3_lonlat_to_spatial(test_data, conn = 999))
+    expect_error(ddbh3_lonlat_to_spatial(test_data, resolution = 8, conn = 999))
   })
 
   it("validates overwrite argument type", {
-    expect_error(ddbh3_lonlat_to_spatial(test_data, overwrite = 999))
+    expect_error(ddbh3_lonlat_to_spatial(test_data, resolution = 8, overwrite = 999))
   })
 
   it("validates quiet argument type", {
-    expect_error(ddbh3_lonlat_to_spatial(test_data, quiet = 999))
+    expect_error(ddbh3_lonlat_to_spatial(test_data, resolution = 8, quiet = 999))
   })
 
   it("validates table name exists", {
-    expect_error(ddbh3_lonlat_to_spatial(x = "999", conn = conn_test))
+    expect_error(ddbh3_lonlat_to_spatial(resolution = 8, x = "999", conn = conn_test))
   })
 
   it("requires name to be single character string", {
-    expect_error(ddbh3_lonlat_to_spatial(test_data, conn = conn_test, name = c('banana', 'banana')))
+    expect_error(ddbh3_lonlat_to_spatial(test_data, resolution = 8, conn = conn_test, name = c('banana', 'banana')))
   })
 
 })
@@ -660,7 +660,7 @@ testthat::describe("ddbh3_lonlat_to_h3() regressions", {
 
   testthat::it("requires a single h3_format", {
     expect_error(
-      ddbh3_lonlat_to_h3(data.frame(lon = 1, lat = 1), h3_format = c("string", "bigint")),
+      ddbh3_lonlat_to_h3(data.frame(lon = 1, lat = 1), resolution = 8, h3_format = c("string", "bigint")),
       "h3_format"
     )
   })

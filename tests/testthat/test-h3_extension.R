@@ -136,9 +136,9 @@ testthat::describe("writing tables with `name`", {
     DBI::dbExecute(conn, "CREATE SCHEMA IF NOT EXISTS s1")
     on.exit(DBI::dbExecute(conn, "DROP SCHEMA IF EXISTS s1 CASCADE"), add = TRUE)
 
-    ddbh3_lonlat_to_h3(data.frame(lon = 1, lat = 1), conn = conn, name = "s1.pts", quiet = TRUE)
+    ddbh3_lonlat_to_h3(data.frame(lon = 1, lat = 1), resolution = 8, conn = conn, name = "s1.pts", quiet = TRUE)
     ddbh3_lonlat_to_h3(
-      data.frame(lon = 2, lat = 2), conn = conn, name = "s1.pts",
+      data.frame(lon = 2, lat = 2), resolution = 8, conn = conn, name = "s1.pts",
       overwrite = TRUE, quiet = TRUE
     )
     schemas <- DBI::dbGetQuery(conn, "
@@ -146,6 +146,18 @@ testthat::describe("writing tables with `name`", {
     ")$table_schema
     expect_equal(schemas, "s1")
     expect_equal(DBI::dbGetQuery(conn, "SELECT lon FROM s1.pts")$lon, 2)
+  })
+
+})
+
+
+# Regressions (second review, Nov 2026) -------------------------------------------
+
+testthat::describe("connection regressions (2)", {
+
+  testthat::it("ddbh3_default_conn() ignores bigint with a warning", {
+    expect_warning(conn <- ddbh3_default_conn(bigint = "numeric"), "integer64")
+    expect_identical(conn@bigint, "integer64")
   })
 
 })

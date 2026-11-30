@@ -12,5 +12,9 @@
 #'     \item{vector}{If `x` is a vector of indexes (character, or `bit64::integer64`)
 #'       and `conn = NULL`, the function operates in vectorized mode, returning a
 #'       vector (or a list, for functions returning several cells per index) of the
-#'       same length as `x`. Not every function has a vectorized mode.}
+#'       same length as `x`. Not every function has a vectorized mode. The
+#'       `*_to_spatial()` functions and `ddbh3_h3_to_points()` follow `mode`
+#'       instead: a `duckspatial_df` (`mode = "duckspatial"`) or an `sf`
+#'       (`mode = "sf"`), both with the indexes and their geometry in
+#'       EPSG:4326, one row per element of `x`.}
 #'   }

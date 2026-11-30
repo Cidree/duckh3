@@ -1370,8 +1370,9 @@ testthat::describe("H3 to spatial regressions", {
 
   testthat::it("accepts integer64 vectors in vectorized mode", {
     h3_int <- ddbh3_strings_to_bigint("8a1fb46622dffff")
-    expect_length(ddbh3_h3_to_spatial(h3_int), 1)
-    expect_length(ddbh3_h3_to_points(h3_int), 1)
+    expect_equal(nrow(ddbh3_h3_to_spatial(h3_int, mode = "sf")), 1)
+    expect_equal(nrow(ddbh3_h3_to_points(h3_int, mode = "sf")), 1)
+    expect_equal(nrow(duckspatial::ddbs_collect(ddbh3_h3_to_spatial(h3_int))), 1)
   })
 
   testthat::it("stores hexagons from a projected input as EPSG:4326", {
@@ -1383,6 +1384,64 @@ testthat::describe("H3 to spatial regressions", {
     ddbh3_h3_to_spatial(sf_3857, conn = conn, name = "hexs", quiet = TRUE)
     geom_type <- DBI::dbGetQuery(conn, "SELECT typeof(geometry) AS t FROM hexs")$t
     expect_match(geom_type, "4326")
+  })
+
+})
+
+
+# Regressions (second review, Nov 2026) -------------------------------------------
+
+testthat::describe("H3 to spatial regressions (2)", {
+
+  h9 <- "8928308280fffff"
+
+  testthat::it("vectorized *_to_spatial() return sf in EPSG:4326 with mode = 'sf'", {
+    poly <- ddbh3_h3_to_spatial(c(h9, NA), mode = "sf")
+    expect_s3_class(poly, "sf")
+    expect_equal(names(poly), c("h3string", "geometry"))
+    expect_equal(poly$h3string, c(h9, NA))
+    expect_s3_class(sf::st_geometry(poly), "sfc_POLYGON")
+    expect_equal(sf::st_crs(poly)$input, "EPSG:4326")
+    expect_true(sf::st_is_empty(poly[2, ]))
+    expect_s3_class(sf::st_geometry(ddbh3_h3_to_points(h9, mode = "sf")), "sfc_POINT")
+    edges_sf <- ddbh3_edge_to_spatial(ddbh3_h3_to_edges(h9)[[1]][1], mode = "sf")
+    expect_equal(names(edges_sf), c("h3edge", "geometry"))
+    expect_s3_class(sf::st_geometry(edges_sf), "sfc_LINESTRING")
+  })
+
+  testthat::it("vectorized *_to_spatial() return a duckspatial_df by default", {
+    res <- ddbh3_h3_to_spatial(c(h9, NA))
+    expect_s3_class(res, "duckspatial_df")
+    expect_equal(duckspatial::ddbs_crs(res)$input, "EPSG:4326")
+    res_sf <- duckspatial::ddbs_collect(res)
+    expect_equal(colnames(res_sf), c("h3string", "geometry"))
+    expect_equal(res_sf$h3string, c(h9, NA))
+    ## same output as mode = "sf"
+    expect_equal(
+      as.data.frame(res_sf),
+      as.data.frame(ddbh3_h3_to_spatial(c(h9, NA), mode = "sf")),
+      ignore_attr = TRUE
+    )
+    ## the index column is named after `h3` / `h3edge`
+    expect_equal(colnames(ddbh3_h3_to_points(h9, h3 = "id")), c("id", "geometry"))
+    edge <- ddbh3_h3_to_edges(h9)[[1]][1]
+    expect_equal(colnames(ddbh3_edge_to_spatial(edge)), c("h3edge", "geometry"))
+    ## invalid indexes error, as with mode = "sf"
+    expect_error(ddbh3_h3_to_spatial(c(h9, "abc")), "abc")
+  })
+
+  testthat::it("vectorized *_to_spatial() follow the global mode option", {
+    old <- getOption("duckspatial.mode")
+    on.exit(options(duckspatial.mode = old))
+    options(duckspatial.mode = "sf")
+    expect_s3_class(ddbh3_h3_to_spatial(h9), "sf")
+  })
+
+  testthat::it("invalid mode errors", {
+    df <- data.frame(h3string = h9)
+    expect_error(ddbh3_h3_to_lat(df, mode = "foo"), "mode")
+    expect_error(ddbh3_h3_to_spatial(df, mode = "foo"), "mode")
+    expect_error(ddbh3_h3_to_spatial(df, mode = c("sf", "duckspatial")), "mode")
   })
 
 })

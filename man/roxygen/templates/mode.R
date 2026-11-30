@@ -7,3 +7,6 @@
 #'   per-function via this argument. Per-function overrides global setting.
 #'   It only applies when the output has a geometry column, and is ignored
 #'   otherwise.
+#'   In vectorized mode, `*_to_spatial()` and `ddbh3_h3_to_points()` return a
+#'   `duckspatial_df` (`"duckspatial"`) or an `sf` (`"sf"`) with the indexes
+#'   and their geometry.

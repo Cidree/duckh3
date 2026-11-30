@@ -20,7 +20,7 @@ ddbh3_compact(
 ddbh3_uncompact(
   x,
   h3 = "h3string",
-  resolution = 8,
+  resolution,
   new_column = "h3uncompact",
   nested = FALSE,
   conn = NULL,
@@ -85,7 +85,10 @@ resolution of every input cell.}
 Can be set globally via \code{\link[duckspatial]{ddbs_options}(mode = "...")} or
 per-function via this argument. Per-function overrides global setting.
 It only applies when the output has a geometry column, and is ignored
-otherwise.}
+otherwise.
+In vectorized mode, \verb{*_to_spatial()} and \code{ddbh3_h3_to_points()} return a
+\code{duckspatial_df} (\code{"duckspatial"}) or an \code{sf} (\code{"sf"}) with the indexes
+and their geometry.}
 }
 \value{
 For \code{ddbh3_compact()}, a \code{tbl_lazy} (or \code{TRUE} invisibly if \code{name}
@@ -131,8 +134,7 @@ a list column of cells.
 library(duckh3)
 library(dplyr)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## All the children of two cells, plus one extra cell

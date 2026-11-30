@@ -36,8 +36,7 @@
 #' library(duckspatial)
 #' library(dplyr)
 #' 
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #' 
 #' ## Load example data
@@ -216,7 +215,8 @@ ddbh3_h3_to_spatial <- function(
     overwrite = overwrite,
     quiet = quiet,
     fun = built_fun,
-    base_fun = "ST_GeomFromWKB(h3_cell_to_boundary_wkb(x))"
+    base_fun = "ST_GeomFromWKB(h3_cell_to_boundary_wkb(x))",
+    index_col = h3
   ) 
 
 }
@@ -336,7 +336,8 @@ ddbh3_h3_to_points <- function(
     base_fun = "ST_Point(
       h3_cell_to_lng(x), 
       h3_cell_to_lat(x)
-    )"
+    )",
+    index_col = h3
   ) 
 
 }

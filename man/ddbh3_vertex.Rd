@@ -47,10 +47,10 @@ ddbh3_h3_to_vertexes(
   x,
   h3 = "h3string",
   new_column = "h3vertex",
+  nested = FALSE,
   conn = NULL,
   name = NULL,
   mode = NULL,
-  nested = FALSE,
   overwrite = FALSE,
   quiet = FALSE
 )
@@ -103,7 +103,10 @@ result is returned as described in the Value section.}
 Can be set globally via \code{\link[duckspatial]{ddbs_options}(mode = "...")} or
 per-function via this argument. Per-function overrides global setting.
 It only applies when the output has a geometry column, and is ignored
-otherwise.}
+otherwise.
+In vectorized mode, \verb{*_to_spatial()} and \code{ddbh3_h3_to_points()} return a
+\code{duckspatial_df} (\code{"duckspatial"}) or an \code{sf} (\code{"sf"}) with the indexes
+and their geometry.}
 
 \item{overwrite}{Boolean. whether to overwrite the existing table if it exists. Defaults
 to \code{FALSE}. This argument is ignored when \code{name} is \code{NULL}.}
@@ -116,7 +119,9 @@ to \code{"h3vertex"}}
 
 \item{nested}{Logical. If \code{TRUE}, the result is returned as a list column
 (one row per input row). If \code{FALSE} (default), the list is unnested so
-each element occupies its own row.}
+each element occupies its own row (rows with an empty result are
+dropped). Ignored in vectorized mode, which always returns a list with one
+element per input index.}
 }
 \value{
 One of the following, depending on the inputs:
@@ -133,7 +138,11 @@ and \code{TRUE} is returned invisibly.}
 \item{vector}{If \code{x} is a vector of indexes (character, or \code{bit64::integer64})
 and \code{conn = NULL}, the function operates in vectorized mode, returning a
 vector (or a list, for functions returning several cells per index) of the
-same length as \code{x}. Not every function has a vectorized mode.}
+same length as \code{x}. Not every function has a vectorized mode. The
+\verb{*_to_spatial()} functions and \code{ddbh3_h3_to_points()} follow \code{mode}
+instead: a \code{duckspatial_df} (\code{mode = "duckspatial"}) or an \code{sf}
+(\code{mode = "sf"}), both with the indexes and their geometry in
+EPSG:4326, one row per element of \code{x}.}
 }
 }
 \description{
@@ -162,8 +171,7 @@ library(duckh3)
 library(duckspatial)
 library(dplyr)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Load example data

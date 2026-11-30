@@ -11,24 +11,24 @@
 ddbh3_polygons_to_spatial(
   x,
   resolution,
+  containment = "overlap",
   conn = NULL,
   name = NULL,
   mode = NULL,
   overwrite = FALSE,
-  quiet = FALSE,
-  containment = "overlap"
+  quiet = FALSE
 )
 
 ddbh3_lines_to_spatial(
   x,
   resolution,
+  containment = "overlap",
+  buffer_scale = 1,
   conn = NULL,
   name = NULL,
   mode = NULL,
   overwrite = FALSE,
-  quiet = FALSE,
-  containment = "overlap",
-  buffer_scale = 1
+  quiet = FALSE
 )
 
 ddbh3_polygons_to_h3(
@@ -70,7 +70,13 @@ ddbh3_lines_to_h3(
 }}
 
 \item{resolution}{A number specifying the resolution level of the H3
-string (between 0 and 15)}
+cells (between 0 and 15). For hierarchy functions it is relative to the
+input cells: it must be coarser than (for parents) or finer than (for
+children) the resolution of each cell, otherwise the result is \code{NA} (or empty).}
+
+\item{containment}{Character. Polyfill containment mode: \code{"overlap"}
+(default), \code{"full"}, \code{"center"}, or \code{"overlap_bbox"}. See the DuckDB H3
+extension documentation for details on each mode.}
 
 \item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
 table name. If \code{NULL} (the default), the connection of a lazy input
@@ -90,17 +96,16 @@ result is returned as described in the Value section.}
 Can be set globally via \code{\link[duckspatial]{ddbs_options}(mode = "...")} or
 per-function via this argument. Per-function overrides global setting.
 It only applies when the output has a geometry column, and is ignored
-otherwise.}
+otherwise.
+In vectorized mode, \verb{*_to_spatial()} and \code{ddbh3_h3_to_points()} return a
+\code{duckspatial_df} (\code{"duckspatial"}) or an \code{sf} (\code{"sf"}) with the indexes
+and their geometry.}
 
 \item{overwrite}{Boolean. whether to overwrite the existing table if it exists. Defaults
 to \code{FALSE}. This argument is ignored when \code{name} is \code{NULL}.}
 
 \item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
 Defaults to \code{FALSE}.}
-
-\item{containment}{Character. Polyfill containment mode: \code{"overlap"}
-(default), \code{"full"}, \code{"center"}, or \code{"overlap_bbox"}. See the DuckDB H3
-extension documentation for details on each mode.}
 
 \item{buffer_scale}{Numeric. Line-buffer size as a multiple of one cell
 footprint (default \code{1}). Only used in \code{ddbh3_lines_to_h3()} and
@@ -131,7 +136,11 @@ and \code{TRUE} is returned invisibly.}
 \item{vector}{If \code{x} is a vector of indexes (character, or \code{bit64::integer64})
 and \code{conn = NULL}, the function operates in vectorized mode, returning a
 vector (or a list, for functions returning several cells per index) of the
-same length as \code{x}. Not every function has a vectorized mode.}
+same length as \code{x}. Not every function has a vectorized mode. The
+\verb{*_to_spatial()} functions and \code{ddbh3_h3_to_points()} follow \code{mode}
+instead: a \code{duckspatial_df} (\code{mode = "duckspatial"}) or an \code{sf}
+(\code{mode = "sf"}), both with the indexes and their geometry in
+EPSG:4326, one row per element of \code{x}.}
 }
 }
 \description{
@@ -147,7 +156,9 @@ The four functions differ in the input geometry family and output format:
 the H3 cells intersecting each feature, as strings or \code{UBIGINT}
 \item \code{ddbh3_polygons_to_spatial()} / \code{ddbh3_lines_to_spatial()} return one row
 per (feature, intersecting cell), with the geometry replaced by the H3
-cell hexagon boundary
+cell hexagon boundary. Features without any cell (e.g. a polygon smaller
+than a cell with \code{containment = "center"}, or an empty geometry) are
+dropped, while \verb{*_to_h3()} keeps them with \code{NULL} in \code{new_column}
 }
 
 Polygons are polyfilled directly with DuckDB's experimental polygon
@@ -167,7 +178,7 @@ library(duckh3)
 library(duckspatial)
 library(sf)
 
-## Setup the default connection with h3 and spatial extensions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Build a small polygon and a small line in EPSG:4326

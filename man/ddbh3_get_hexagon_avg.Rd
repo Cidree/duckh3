@@ -6,9 +6,9 @@
 \alias{ddbh3_get_hexagon_edge_length_avg}
 \title{Get the average area and edge length of H3 hexagons}
 \usage{
-ddbh3_get_hexagon_area_avg(resolution = 8, unit = "m^2", conn = NULL)
+ddbh3_get_hexagon_area_avg(resolution, unit = "m^2", conn = NULL)
 
-ddbh3_get_hexagon_edge_length_avg(resolution = 8, unit = "m", conn = NULL)
+ddbh3_get_hexagon_edge_length_avg(resolution, unit = "m", conn = NULL)
 }
 \arguments{
 \item{resolution}{A vector of integers between 0 and 15 with the H3
@@ -42,8 +42,7 @@ They also work inside \code{dplyr::mutate()} with a column of resolutions.
 library(duckh3)
 library(dplyr)
 
-## Setup the default connection with h3 and spatial extensions
-## This is a mandatory step to use duckh3 functions
+## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 
 ## Average hexagon area at resolution 8, in km2

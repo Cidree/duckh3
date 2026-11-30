@@ -32,8 +32,7 @@
 #' library(duckh3)
 #' library(duckspatial)
 #' 
-#' ## Setup the default connection with h3 and spatial extensions
-#' ## This is a mandatory step to use duckh3 functions
+#' ## Optional: set up the default connection (e.g. to limit the threads)
 #' ddbh3_default_conn(threads = 1)
 #' 
 #' ## Load example data
@@ -82,107 +81,17 @@ ddbh3_points_to_spatial <- function(
     quiet = FALSE
 ) {
 
-  # 0. Validate inputs
-  duckspatial:::assert_conn_character(conn, x)
-  duckspatial:::assert_name(name)
-  duckspatial:::assert_logic(overwrite, "overwrite")
-  duckspatial:::assert_logic(quiet, "quiet")
-  duckspatial:::assert_integer_scalar(resolution, "resolution")
-  duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
-  duckspatial:::assert_name(mode, "mode")
-  ## set up the duckh3 default connection if it will be needed
-  ensure_default_conn(x, conn)
-
-  # 1. Manage connection to DB
-
-  ## 1.1. Pre-extract attributes
-  crs_x    <- duckspatial::ddbs_crs(x, conn)
-  sf_col_x <- attr(x, "sf_column")
-  mode     <- duckspatial:::get_mode(mode, name)
-
-  assert_crs_4326(crs_x)
-
-
-  ## 1.2. Normalize inputs: coerce tbl_duckdb_connection to duckspatial_df,
-  ## validate character table names
-  x <- suppressWarnings(duckspatial:::normalize_spatial_input(x, conn))
-
-  # 2. Manage connection to DB
-
-  ## 2.1. Resolve connections and handle imports
-  resolve_conn <- duckspatial:::resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
-  target_conn  <- resolve_conn$conn
-  x            <- resolve_conn$x
-  ## register cleanup of the connection
-  on.exit(resolve_conn$cleanup(), add = TRUE)
-
-  ## Check if h3 is installed
-  check_installed_h3(conn = target_conn)
-
-  ## 2.2. Get query list of table names
-  x_list <- duckspatial:::get_query_list(x, target_conn)
-  on.exit(x_list$cleanup(), add = TRUE)
-
-  ## 2.3. Install and load h3 on target connection
-  # duckspatial::ddbs_install(target_conn, upgrade = FALSE, quiet = TRUE, extension = "h3")
-  # duckspatial::ddbs_load(target_conn, quiet = TRUE, extension = "h3")
-
-
-  # 3. Prepare parameters for the query
-
-  ## 3.1. Get names of geometry columns (use saved sf_col_x from before transformation)
-  x_geom <- sf_col_x %||% duckspatial:::get_geom_name(target_conn, x_list$query_name)
-  duckspatial:::assert_geometry_column(x_geom, x_list)
-  assert_geom_type_query(target_conn, x_list$query_name, x_geom, "POINT")
-
-  ## 3.2. Get names of the rest of the columns
-  x_rest <- duckspatial:::get_geom_name(
-    target_conn,
-    x_list$query_name,
-    rest = TRUE,
-    collapse = TRUE
+  template_h3_points(
+    x          = x,
+    resolution = resolution,
+    conn       = conn,
+    name       = name,
+    mode       = mode,
+    overwrite  = overwrite,
+    quiet      = quiet
   )
 
-  ## 3.3. Build the base query
-  base.query <- glue::glue("
-    SELECT
-      {x_rest}
-      {duckspatial:::build_geom_query(
-        sprintf(
-          'ST_GeomFromWKB(h3_cell_to_boundary_wkb(h3_latlng_to_cell(ST_Y(%s), ST_X(%s), %s)))', 
-          duckspatial:::sql_ident(x_geom), duckspatial:::sql_ident(x_geom), resolution
-        ), 
-        name, 
-        crs_x, 
-        mode
-      )} as {duckspatial:::sql_ident(x_geom)}
-    FROM
-      {x_list$query_name};
-  ")
-
-
-  # 3. Table creation if name is provided, or 
-  # create duckspatial_df or sf object if name is NULL
-  if (!is.null(name)) {
-    create_h3_table(
-      conn      = target_conn,
-      name      = name,
-      query     = base.query,
-      overwrite = overwrite,
-      quiet     = quiet
-    )
-  } else {
-   duckspatial::: ddbs_handle_query(
-      query  = base.query,
-      conn   = target_conn,
-      mode   = mode,
-      crs    = "EPSG:4326",
-      x_geom = x_geom
-    )
-  }
-
 }
-
 
 
 
@@ -201,107 +110,19 @@ ddbh3_points_to_h3 <- function(
     quiet = FALSE
 ) {
 
-
-  # 0. Validate inputs
+  # 0. Handle function-specific errors (a NULL new_column would return hexagons)
   duckspatial:::assert_character_scalar(new_column, "new_column")
-  duckspatial:::assert_character_scalar(h3_format, "h3_format")
-  duckspatial:::assert_conn_character(conn, x)
-  duckspatial:::assert_name(name)
-  duckspatial:::assert_logic(overwrite, "overwrite")
-  duckspatial:::assert_logic(quiet, "quiet")
-  duckspatial:::assert_integer_scalar(resolution, "resolution")
-  duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
-  duckspatial:::assert_name(mode, "mode")
-  ## set up the duckh3 default connection if it will be needed
-  ensure_default_conn(x, conn)
 
-
-  # 1. Prepare inputs
-
-  ## 1.1. Pre-extract attributes
-  crs_x    <- duckspatial::ddbs_crs(x, conn)
-  sf_col_x <- attr(x, "sf_column")
-  mode     <- duckspatial:::get_mode(mode, name)
-
-  assert_crs_4326(crs_x)
-
-  ## 1.2. Normalize inputs: coerce tbl_duckdb_connection to duckspatial_df,
-  ## validate character table names
-  x <- suppressWarnings(duckspatial:::normalize_spatial_input(x, conn))
-
-  ## 1.3. Resolve connections and handle imports
-  resolve_conn <- duckspatial:::resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
-  target_conn  <- resolve_conn$conn
-  x            <- resolve_conn$x
-  ## register cleanup of the connection
-  on.exit(resolve_conn$cleanup(), add = TRUE)
-
-  ## Check if h3 is installed
-  check_installed_h3(conn = target_conn)
-
-  ## 1.4. Get query list of table names
-  x_list <- duckspatial:::get_query_list(x, target_conn)
-  on.exit(x_list$cleanup(), add = TRUE)
-
-  ## 1.5. Install and load h3 on target connection
-  # duckspatial::ddbs_install(target_conn, upgrade = FALSE, quiet = TRUE, extension = "h3")
-  # duckspatial::ddbs_load(target_conn, quiet = TRUE, extension = "h3")
-
-
-  # 2. Prepare the query
-
-  ## 2.1. Get names of geometry columns (use saved sf_col_x from before transformation)
-  x_geom <- sf_col_x %||% duckspatial:::get_geom_name(target_conn, x_list$query_name)
-  duckspatial:::assert_geometry_column(x_geom, x_list)
-  assert_geom_type_query(target_conn, x_list$query_name, x_geom, "POINT")
-
-  ## 2.2. Get names of the rest of the columns
-  x_rest <- duckspatial:::get_geom_name(
-    target_conn,
-    x_list$query_name,
-    rest = TRUE,
-    collapse = TRUE
+  template_h3_points(
+    x          = x,
+    resolution = resolution,
+    new_column = new_column,
+    h3_format  = h3_format,
+    conn       = conn,
+    name       = name,
+    mode       = mode,
+    overwrite  = overwrite,
+    quiet      = quiet
   )
-
-  ## 2.3. Build the base query
-  st_function <- switch(
-    h3_format,
-    "string" = glue::glue("h3_latlng_to_cell_string"),
-    "bigint" = glue::glue("h3_latlng_to_cell"),
-    cli::cli_abort("The {.arg h3_format} is not valid. Valid options: {.val {c('string', 'bigint')}}")
-  )
-  ## (replaces new_column if x already has it)
-  h3_expr     <- glue::glue("{st_function}(ST_Y({duckspatial:::sql_ident(x_geom)}), ST_X({duckspatial:::sql_ident(x_geom)}), {resolution})")
-  select_list <- build_new_column_select(
-    target_conn, x_list$query_name, new_column, h3_expr, exclude = x_geom
-  )
-  base.query <- glue::glue("
-    SELECT
-      {select_list},
-      {duckspatial:::build_geom_query(duckspatial:::sql_ident(x_geom), name, crs_x, 'duckspatial')} AS {duckspatial:::sql_ident(x_geom)}
-    FROM
-      {x_list$query_name};
-  ")
-
-
-  # 3. Table creation if name is provided, or 
-  # create duckspatial_df or sf object if name is NULL
-  if (!is.null(name)) {
-    create_h3_table(
-      conn      = target_conn,
-      name      = name,
-      query     = base.query,
-      overwrite = overwrite,
-      quiet     = quiet
-    )
-  } else {
-   duckspatial::: ddbs_handle_query(
-      query  = base.query,
-      conn   = target_conn,
-      mode   = mode,
-      crs    = "EPSG:4326",
-      x_geom = x_geom
-    )
-  }
 
 }

@@ -11,12 +11,12 @@ ddbh3_grid_disk(
   k = 1,
   h3 = "h3string",
   new_column = "h3neighbors",
+  nested = FALSE,
+  safe = TRUE,
   conn = NULL,
   name = NULL,
   mode = NULL,
-  nested = FALSE,
   overwrite = FALSE,
-  safe = TRUE,
   quiet = FALSE
 )
 
@@ -24,13 +24,13 @@ ddbh3_grid_disk_distances(
   x,
   k = 1,
   h3 = "h3string",
-  new_column = "h3neighbors",
+  new_column = c("h3neighbors", "h3distance"),
+  nested = FALSE,
+  safe = TRUE,
   conn = NULL,
   name = NULL,
   mode = NULL,
-  nested = FALSE,
   overwrite = FALSE,
-  safe = TRUE,
   quiet = FALSE
 )
 
@@ -39,12 +39,12 @@ ddbh3_grid_ring(
   k = 1,
   h3 = "h3string",
   new_column = "h3neighbors",
+  nested = FALSE,
+  safe = TRUE,
   conn = NULL,
   name = NULL,
   mode = NULL,
-  nested = FALSE,
   overwrite = FALSE,
-  safe = TRUE,
   quiet = FALSE
 )
 }
@@ -65,8 +65,22 @@ ddbh3_grid_ring(
 \item{h3}{The name of a column in \code{x} containing the H3 strings or
 H3 unsigned 64-bit integers (\code{UBIGINT})}
 
-\item{new_column}{Name of the new column to create on the input data. If the
-input already has a column with this name, it is replaced by the result}
+\item{new_column}{Name of the new column to create on the input data. If
+the input already has a column with this name, it is replaced by the
+result. In \code{ddbh3_grid_disk_distances()}, two names: one for the cells
+and one for their grid distance to the origin (defaults to
+\code{c("h3neighbors", "h3distance")}).}
+
+\item{nested}{Logical. If \code{TRUE}, the result is returned as a list column
+(one row per input row). If \code{FALSE} (default), the list is unnested so
+each element occupies its own row (rows with an empty result are
+dropped). Ignored in vectorized mode, which always returns a list with one
+element per input index.}
+
+\item{safe}{Logical. If \code{TRUE} (default), uses the safe algorithm, which
+correctly handles pentagons. If \code{FALSE}, uses the faster unsafe algorithm,
+which returns no cells when it hits a pentagon (so, with \code{nested = FALSE},
+those rows are dropped).}
 
 \item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
 table name. If \code{NULL} (the default), the connection of a lazy input
@@ -86,19 +100,13 @@ result is returned as described in the Value section.}
 Can be set globally via \code{\link[duckspatial]{ddbs_options}(mode = "...")} or
 per-function via this argument. Per-function overrides global setting.
 It only applies when the output has a geometry column, and is ignored
-otherwise.}
-
-\item{nested}{Logical. If \code{TRUE}, the result is returned as a list column
-(one row per input row). If \code{FALSE} (default), the list is unnested so
-each element occupies its own row.}
+otherwise.
+In vectorized mode, \verb{*_to_spatial()} and \code{ddbh3_h3_to_points()} return a
+\code{duckspatial_df} (\code{"duckspatial"}) or an \code{sf} (\code{"sf"}) with the indexes
+and their geometry.}
 
 \item{overwrite}{Boolean. whether to overwrite the existing table if it exists. Defaults
 to \code{FALSE}. This argument is ignored when \code{name} is \code{NULL}.}
-
-\item{safe}{Logical. If \code{TRUE} (default), uses the safe algorithm, which
-correctly handles pentagons. If \code{FALSE}, uses the faster unsafe algorithm,
-which returns no cells when it hits a pentagon (so, with \code{nested = FALSE},
-those rows are dropped).}
 
 \item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
 Defaults to \code{FALSE}.}
@@ -118,7 +126,11 @@ and \code{TRUE} is returned invisibly.}
 \item{vector}{If \code{x} is a vector of indexes (character, or \code{bit64::integer64})
 and \code{conn = NULL}, the function operates in vectorized mode, returning a
 vector (or a list, for functions returning several cells per index) of the
-same length as \code{x}. Not every function has a vectorized mode.}
+same length as \code{x}. Not every function has a vectorized mode. The
+\verb{*_to_spatial()} functions and \code{ddbh3_h3_to_points()} follow \code{mode}
+instead: a \code{duckspatial_df} (\code{mode = "duckspatial"}) or an \code{sf}
+(\code{mode = "sf"}), both with the indexes and their geometry in
+EPSG:4326, one row per element of \code{x}.}
 }
 }
 \description{
@@ -131,8 +143,11 @@ These functions differ in how they traverse and select neighborhood cells:
 \item \strong{\code{ddbh3_grid_disk()}}: Returns all H3 cells within a grid distance
 \code{k} from the origin cell (inclusive of all rings from distance 0 up to \code{k}).
 \item \strong{\code{ddbh3_grid_disk_distances()}}: Returns the same cells as
-\code{ddbh3_grid_disk()}, computed with the distance-aware variant of the
-algorithm (the cells are ordered by distance to the origin, from 0 to \code{k}).
+\code{ddbh3_grid_disk()}, ordered by distance to the origin, plus a second
+column with the grid distance (0 to \code{k}) of each cell. With
+\code{nested = TRUE}, both columns are lists. In vectorized mode, it returns
+one list per input cell with \code{k + 1} elements: the cells at distance
+0, 1, ..., \code{k}.
 \item \strong{\code{ddbh3_grid_ring()}}: Returns only the exact hollow ring of H3 cells
 located at the specific distance \code{k} from the origin cell, excluding
 all inner cells.
@@ -149,8 +164,11 @@ points_tbl <- ddbh3_lonlat_to_h3(points_tbl, resolution = 6)
 # Get grid disk (k = 1)
 ddbh3_grid_disk(points_tbl, k = 1)
 
-# Same cells, computed with the distance-aware algorithm
+# Same cells, with their grid distance to the origin
 ddbh3_grid_disk_distances(points_tbl, k = 1)
+
+# Vectorized mode: one list of cells per distance
+ddbh3_grid_disk_distances("8928308280fffff", k = 1)
 
 # Only the cells at exactly k = 2 steps (hollow ring), nested
 ddbh3_grid_ring(points_tbl, k = 2, nested = TRUE)
