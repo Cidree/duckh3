@@ -505,8 +505,8 @@ testthat::describe("polygon/line functions can overwrite their own source table"
 
 # 7. Lambda syntax (DuckDB v2.0) ----------------------------------------------
 
-## The string format builds its list with a lambda, which must keep working
-## when the deprecated single-arrow syntax is disabled
+## The string format must keep working when the deprecated single-arrow
+## lambda syntax is disabled
 testthat::describe("works with lambda_syntax = 'DISABLE_SINGLE_ARROW'", {
 
   conn_lambda <- reset_conn_alt()
@@ -540,5 +540,25 @@ testthat::describe("works with lambda_syntax = 'DISABLE_SINGLE_ARROW'", {
   })
 
   DBI::dbExecute(conn_lambda, "RESET lambda_syntax")
+
+})
+
+
+# Geometry type validation ---------------------------------------------------
+
+testthat::describe("geometry type is validated on the prepared input", {
+
+  testthat::it("rejects the wrong geometry family with an informative error", {
+    expect_error(ddbh3_polygons_to_h3(line_sf, resolution = 3), "Invalid geometry type")
+    expect_error(ddbh3_polygons_to_spatial(line_sf, resolution = 3), "Invalid geometry type")
+    expect_error(ddbh3_lines_to_h3(poly_sf, resolution = 3), "Invalid geometry type")
+    expect_error(ddbh3_points_to_h3(poly_sf, resolution = 3), "Invalid geometry type")
+  })
+
+  testthat::it("accepts MULTI geometries", {
+    multi_sf <- sf::st_cast(poly_sf, "MULTIPOLYGON")
+    res <- dplyr::collect(ddbh3_polygons_to_h3(multi_sf, resolution = 3))
+    expect_gt(length(res$h3string[[1]]), 0)
+  })
 
 })
