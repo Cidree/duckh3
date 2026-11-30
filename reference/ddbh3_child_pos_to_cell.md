@@ -165,7 +165,7 @@ library(duckh3)
 ## Optional: set up the default connection (e.g. to limit the threads)
 ddbh3_default_conn(threads = 1)
 #> duckdb keeps downloaded extensions and secrets in a temporary directory:
-#> ℹ /tmp/Rtmp8fUTqw/duckdb
+#> ℹ /tmp/RtmpO8oZSA/duckdb
 #> This is removed when the R session ends.
 #> • Extensions are re-downloaded each session.
 #> • Secrets are lost.
