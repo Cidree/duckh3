@@ -57,13 +57,15 @@ column (one row per group in \code{ddbh3_compact()}, one row per input row in
 \code{ddbh3_uncompact()}). If \code{FALSE} (default), the result is unnested so
 each cell occupies its own row.}
 
-\item{conn}{A connection object to a DuckDB database. If \code{NULL}, the function
-runs on a temporary DuckDB database.}
+\item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
+table name. If \code{NULL} (the default), the connection of a lazy input
+(\code{tbl_lazy} or \code{duckspatial_df}) is used when there is one; otherwise
+the default connection from \code{\link[=ddbh3_default_conn]{ddbh3_default_conn()}} is used.}
 
-\item{name}{A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If \code{NULL} (the default), the function returns the result as an
-\code{sf} object}
+\item{name}{A character string of length one specifying the name of the table
+to create in \code{conn}. Use \code{"schema.table"} to create it in a schema
+other than \code{main}. If \code{NULL} (the default), no table is written and the
+result is returned as described in the Value section.}
 
 \item{overwrite}{Boolean. whether to overwrite the existing table if it exists. Defaults
 to \code{FALSE}. This argument is ignored when \code{name} is \code{NULL}.}

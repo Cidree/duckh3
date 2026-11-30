@@ -9,7 +9,8 @@ ddbh3_max_grid_disk_size(k = 1, conn = NULL)
 \arguments{
 \item{k}{Integer. The maximum grid distance (k-ring radius).}
 
-\item{conn}{A DuckDB connection object. If \code{NULL}, uses or creates the default connection.}
+\item{conn}{A DuckDB connection object. If \code{NULL}, uses (or creates) the
+default connection from \code{\link[=ddbh3_default_conn]{ddbh3_default_conn()}}.}
 }
 \value{
 An integer scalar representing the maximum number of cells.

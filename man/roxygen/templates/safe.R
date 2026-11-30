@@ -1,4 +1,4 @@
-#' @param safe A logical value. If `TRUE` (default), uses safe algorithms 
-#'   that correctly handle pentagonal distortion. If `FALSE`, uses faster 
-#'   unsafe algorithms which may fail or produce incorrect results near 
-#'   pentagons.
+#' @param safe Logical. If `TRUE` (default), uses the safe algorithm, which
+#'   correctly handles pentagons. If `FALSE`, uses the faster unsafe algorithm,
+#'   which returns no cells when it hits a pentagon (so, with `nested = FALSE`,
+#'   those rows are dropped).

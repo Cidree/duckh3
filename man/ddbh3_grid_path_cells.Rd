@@ -38,17 +38,19 @@ of the path}
 \item{new_column}{Character. Name of the new column to be created.
 Defaults to \code{"h3path"}.}
 
-\item{nested}{Logical. If \code{TRUE}, children are returned as a nested list
-column (one row per parent cell). If \code{FALSE} (default), the result is
-unnested so each child cell occupies its own row.}
+\item{nested}{Logical. If \code{TRUE}, the result is returned as a list column
+(one row per input row). If \code{FALSE} (default), the list is unnested so
+each element occupies its own row.}
 
-\item{conn}{A connection object to a DuckDB database. If \code{NULL}, the function
-runs on a temporary DuckDB database.}
+\item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
+table name. If \code{NULL} (the default), the connection of a lazy input
+(\code{tbl_lazy} or \code{duckspatial_df}) is used when there is one; otherwise
+the default connection from \code{\link[=ddbh3_default_conn]{ddbh3_default_conn()}} is used.}
 
-\item{name}{A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If \code{NULL} (the default), the function returns the result as an
-\code{sf} object}
+\item{name}{A character string of length one specifying the name of the table
+to create in \code{conn}. Use \code{"schema.table"} to create it in a schema
+other than \code{main}. If \code{NULL} (the default), no table is written and the
+result is returned as described in the Value section.}
 
 \item{mode}{Character. Controls the return type. Options:
 \itemize{
@@ -78,8 +80,10 @@ and the function adds a column. \code{mode} is ignored in this case.}
 \item{\code{sf}}{If the output has geometry and \code{mode = "sf"}.}
 \item{\code{TRUE} (invisibly)}{If \code{name} is provided, a table is created in the connection
 and \code{TRUE} is returned invisibly.}
-\item{vector}{If \code{x} is a character vector and \code{conn = NULL}, the function operates
-in vectorized mode, returning a vector of the same length as \code{x}.}
+\item{vector}{If \code{x} is a vector of indexes (character, or \code{bit64::integer64})
+and \code{conn = NULL}, the function operates in vectorized mode, returning a
+vector (or a list, for functions returning several cells per index) of the
+same length as \code{x}. Not every function has a vectorized mode.}
 }
 }
 \description{
@@ -90,8 +94,7 @@ minimal-length contiguous path of cells between them (inclusive).
 ## Load packages
 library(duckh3)
 library(duckspatial)
-library(sf)
-ddbh3_default_conn()
+ddbh3_default_conn(threads = 1)
 
 ## Create a data frame with the start and end of the path
 h3_tbl <- data.frame(
@@ -99,7 +102,7 @@ h3_tbl <- data.frame(
   h3end   = "883923d04dfffff"
 )
 
-## Get the number of cells distance between them
+## Get the cells of the path between them
 h3path_tbl <- ddbh3_grid_path_cells(
   h3_tbl,
   h3start = "h3start",
@@ -118,7 +121,9 @@ end_sf <- ddbh3_h3_to_spatial(h3_tbl, "h3end") |>
   ddbs_collect()
 
 ## Visualize the path
-plot(h3path_sf$geometry)
-plot(start_sf, add = TRUE, col = "red")
-plot(end_sf, add = TRUE, col = "blue")
+if (requireNamespace("sf", quietly = TRUE)) {
+  plot(sf::st_geometry(h3path_sf))
+  plot(sf::st_geometry(start_sf), add = TRUE, col = "red")
+  plot(sf::st_geometry(end_sf), add = TRUE, col = "blue")
+}
 }
