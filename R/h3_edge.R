@@ -421,7 +421,8 @@ ddbh3_edge_to_spatial <- function(
     quiet = quiet,
     fun = built_fun,
     base_fun = build_edge_line("x"),
-    validate = "h3_is_valid_directed_edge"
+    validate = "h3_is_valid_directed_edge",
+    index_col = h3edge
   )
 
 }

@@ -246,6 +246,56 @@ normalize_vector_input <- function(x) {
 }
 
 
+#' Abort for plain doubles in vectorized mode
+#'
+#' H3 indexes do not fit in a double, so precision is already lost.
+#' @keywords internal
+#' @noRd
+assert_not_plain_double <- function(x) {
+  if (is.numeric(x) && !bit64::is.integer64(x)) {
+    cli::cli_abort(c(
+      "`x` contains invalid H3 (e.g. {head(x)})",
+      "i" = "If `x` originated as plain numeric/double, precision may already be lost",
+      "i" = "Recreate `x` as a character h3string, or as int64 using {.code bit64::as.integer64('x')}"
+    ), call = NULL)
+  }
+  invisible(x)
+}
+
+
+#' Get the h3-ready default connection used in vectorized mode
+#'
+#' Reuses the default connection when h3 is known to be ready on it (setting
+#' it up again re-creates the macros on every call). Otherwise sets it up with
+#' ddbh3_default_conn(): duckspatial's default has no h3 and rounds UBIGINT.
+#' @keywords internal
+#' @noRd
+vectorized_conn <- function() {
+  conn <- getOption("duckspatial_conn", NULL)
+  if (!is_h3_ready_conn(conn)) conn <- ddbh3_default_conn()
+  conn
+}
+
+
+#' Abort listing the invalid H3 indexes of a vectorized input
+#' @keywords internal
+#' @noRd
+abort_invalid_h3 <- function(x, invalid_h3) {
+  hints <- if (is.character(x)) {
+    c(
+      "*" = "If `x` is a table, `conn` cannot be NULL.",
+      "*" = "Check if `x` contain invalid h3strings"
+    )
+  } else {
+    c(
+      "i" = "If `x` originated as plain numeric/double, precision may already be lost",
+      "i" = "Recreate `x` as a character h3string, or as int64 using {.code bit64::as.integer64('x')}"
+    )
+  }
+  cli::cli_abort(c("`x` contains invalid H3 (e.g. {head(invalid_h3)})", hints), call = NULL)
+}
+
+
 ## `validate` is the SQL predicate used to check `x` before applying `fun`
 ## (NULL skips validation, e.g. for the `ddbh3_is_*` predicates themselves).
 ## With `aggregate = TRUE`, `fun` is a function that takes the SQL list of
@@ -256,21 +306,9 @@ normalize_vector_input <- function(x) {
 get_vectorized_result <- function(x, fun, validate = "h3_is_valid_cell", aggregate = FALSE) {
 
   x <- normalize_vector_input(x)
+  if (!is.null(validate)) assert_not_plain_double(x)
 
-  if (!is.null(validate) && is.numeric(x) && !bit64::is.integer64(x)) {
-    ## plain double: precision already lost upstream, nothing to validate
-    cli::cli_abort(c(
-      "`x` contains invalid H3 (e.g. {head(x)})",
-      "i" = "If `x` originated as plain numeric/double, precision may already be lost",
-      "i" = "Recreate `x` as a character h3string, or as int64 using {.code bit64::as.integer64('x')}"
-    ))
-  }
-
-  ## Reuse the default connection when h3 is known to be ready on it (setting
-  ## it up again re-creates the macros on every call). Otherwise set it up with
-  ## ddbh3_default_conn(): duckspatial's default has no h3 and rounds UBIGINT
-  conn <- getOption("duckspatial_conn", NULL)
-  if (!is_h3_ready_conn(conn)) conn <- ddbh3_default_conn()
+  conn      <- vectorized_conn()
   view_name <- duckspatial:::ddbs_temp_view_name()
 
   duckdb::duckdb_register(conn, view_name, data.frame(x = x))
@@ -304,20 +342,7 @@ get_vectorized_result <- function(x, fun, validate = "h3_is_valid_cell", aggrega
   } else if (!is.null(validate)) {
     x[!is.na(out$ok) & !out$ok]
   }
-  if (length(invalid_h3) > 0) {
-    hints <- if (is.character(x)) {
-      c(
-        "*" = "If `x` is a table, `conn` cannot be NULL.",
-        "*" = "Check if `x` contain invalid h3strings"
-      )
-    } else {
-      c(
-        "i" = "If `x` originated as plain numeric/double, precision may already be lost",
-        "i" = "Recreate `x` as a character h3string, or as int64 using {.code bit64::as.integer64('x')}"
-      )
-    }
-    cli::cli_abort(c("`x` contains invalid H3 (e.g. {head(invalid_h3)})", hints))
-  }
+  if (length(invalid_h3) > 0) abort_invalid_h3(x, invalid_h3)
 
   ## Aggregations return a single value (an empty input aggregates to NULL)
   if (isTRUE(aggregate)) {
@@ -351,16 +376,61 @@ get_vectorized_result <- function(x, fun, validate = "h3_is_valid_cell", aggrega
 }
 
 
-#' Convert a vectorized geometry result to `sfc` (EPSG:4326)
+#' Vectorized mode of the `*_to_spatial()` functions
 #'
-#' Vectorized mode returns geometries as a `wk_wkb` vector. When `sf` is
-#' available they are converted to an `sfc` in EPSG:4326 (`NA` indexes give
-#' empty geometries); otherwise the `wk_wkb` vector is returned.
+#' Returns the indexes (column `index_col`) and their geometry (EPSG:4326),
+#' one row per element of `x` (`NA` indexes give empty geometries): an `sf`
+#' with `mode = "sf"`, or a `duckspatial_df` with `mode = "duckspatial"`
+#' (default).
+#'
+#' @param fun SQL expression building the geometry from the column `x`
+#' @param validate SQL predicate used to validate `x`
+#' @param index_col name of the column with the indexes in the output
+#' @param mode `NULL`, `"duckspatial"` or `"sf"` (already validated)
 #' @keywords internal
 #' @noRd
-as_sfc_4326 <- function(res) {
-  if (!requireNamespace("sf", quietly = TRUE)) return(res)
-  sf::st_set_crs(sf::st_as_sfc(res), 4326)
+get_vectorized_spatial <- function(x, fun, validate, index_col, mode = NULL) {
+
+  mode <- duckspatial:::get_mode(mode, NULL)
+
+  x <- normalize_vector_input(x)
+  assert_not_plain_double(x)
+
+  conn      <- vectorized_conn()
+  view_name <- duckspatial:::ddbs_temp_view_name()
+  duckdb::duckdb_register(conn, view_name, data.frame(x = x))
+  on.exit(duckdb::duckdb_unregister(conn, view_name))
+
+  ## Validate first, so invalid indexes are never evaluated
+  invalid_h3 <- DBI::dbGetQuery(conn, glue::glue(
+    "SELECT list(x) FILTER (WHERE NOT {validate}(x)) AS invalid FROM {view_name}"
+  ))$invalid[[1]]
+  if (length(invalid_h3) > 0) abort_invalid_h3(x, unlist(invalid_h3))
+
+  ## Same columns in both modes (WKB for sf, typed GEOMETRY for duckspatial)
+  geom  <- duckspatial:::build_geom_query(fun, NULL, "EPSG:4326", mode)
+  query <- glue::glue("
+    SELECT
+      x AS {duckspatial:::sql_ident(index_col)},
+      CASE WHEN x IS NOT NULL THEN {geom} END AS geometry
+    FROM {view_name}
+  ")
+
+  ## sf: collected while the view is still registered
+  if (mode == "sf") {
+    return(duckspatial:::ddbs_handle_query(
+      query, conn, mode = "sf", crs = "EPSG:4326", x_geom = "geometry"
+    ))
+  }
+
+  ## duckspatial: new_duckspatial_df() materializes the lazy query into a temp
+  ## table, so the result outlives the registered view
+  duckspatial:::new_duckspatial_df(
+    duckdb::tbl_function(conn, paste0("(", query, ")")),
+    crs         = "EPSG:4326",
+    geom_col    = "geometry",
+    source_conn = conn
+  )
 }
 
 
@@ -372,7 +442,7 @@ assert_mode <- function(mode) {
   valid <- c("duckspatial", "sf")
   if (!is.character(mode) || length(mode) != 1 || is.na(mode) || !mode %in% valid) {
     cli::cli_abort(
-      "{.arg mode} must be one of {.val {valid}}.",
+      "{.arg mode} must be one of {.or {.val {valid}}}.",
       call = parent.frame()
     )
   }

@@ -652,7 +652,9 @@ testthat::describe("ddbh3_edge_to_spatial() works in different formats", {
 
   testthat::it("works with character vectors", {
     res <- ddbh3_edge_to_spatial(h3_edge_1)
-    expect_length(res, 1)
+    expect_s3_class(res, "duckspatial_df")
+    expect_equal(nrow(duckspatial::ddbs_collect(res)), 1)
+    expect_equal(nrow(ddbh3_edge_to_spatial(h3_edge_1, mode = "sf")), 1)
   })
 
   ## OUTPUT MODES

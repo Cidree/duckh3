@@ -215,7 +215,8 @@ ddbh3_h3_to_spatial <- function(
     overwrite = overwrite,
     quiet = quiet,
     fun = built_fun,
-    base_fun = "ST_GeomFromWKB(h3_cell_to_boundary_wkb(x))"
+    base_fun = "ST_GeomFromWKB(h3_cell_to_boundary_wkb(x))",
+    index_col = h3
   ) 
 
 }
@@ -335,7 +336,8 @@ ddbh3_h3_to_points <- function(
     base_fun = "ST_Point(
       h3_cell_to_lng(x), 
       h3_cell_to_lat(x)
-    )"
+    )",
+    index_col = h3
   ) 
 
 }

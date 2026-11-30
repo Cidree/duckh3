@@ -85,7 +85,10 @@ resolution of every input cell.}
 Can be set globally via \code{\link[duckspatial]{ddbs_options}(mode = "...")} or
 per-function via this argument. Per-function overrides global setting.
 It only applies when the output has a geometry column, and is ignored
-otherwise.}
+otherwise.
+In vectorized mode, \verb{*_to_spatial()} and \code{ddbh3_h3_to_points()} return a
+\code{duckspatial_df} (\code{"duckspatial"}) or an \code{sf} (\code{"sf"}) with the indexes
+and their geometry.}
 }
 \value{
 For \code{ddbh3_compact()}, a \code{tbl_lazy} (or \code{TRUE} invisibly if \code{name}

@@ -11,7 +11,7 @@
 * Consistent argument order: `containment` (and `buffer_scale`) now come right after `resolution` in `ddbh3_polygons_to_spatial()` and `ddbh3_lines_to_spatial()`, as in `ddbh3_polygons_to_h3()` and `ddbh3_lines_to_h3()`; and `nested` (and `safe`) come right after `new_column` in every function. Only calls that pass these arguments by position are affected (#40).
 * `ddbh3_child_pos_to_cell()` names the new column `"h3child"` (it was `"h3children"`, although it returns one cell) (#40).
 * `ddbh3_grid_disk_distances()` now returns the grid distance of each cell in a second column (`new_column = c("h3neighbors", "h3distance")`). In vectorized mode and inside `dplyr::mutate()` it returns one list of cells per distance (0 to `k`). Before, the distances were dropped and the result was the same as `ddbh3_grid_disk()` (#41).
-* In vectorized mode, `ddbh3_h3_to_spatial()`, `ddbh3_h3_to_points()` and `ddbh3_edge_to_spatial()` return an `sfc` in EPSG:4326 instead of a `wk_wkb` vector without CRS (#37).
+* In vectorized mode, `ddbh3_h3_to_spatial()`, `ddbh3_h3_to_points()` and `ddbh3_edge_to_spatial()` now follow `mode`: they return a `duckspatial_df` (`mode = "duckspatial"`, the default) or an `sf` (`mode = "sf"`), both with the indexes and their geometry in EPSG:4326. Before, they returned a `wk_wkb` vector without CRS (#37).
 
 ## BUG FIXES
 

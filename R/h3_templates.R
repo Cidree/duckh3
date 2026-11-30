@@ -102,6 +102,7 @@ template_h3_base <- function(
 #'
 #' The geometry column of `x` (or a new `geometry` column, if `x` is not
 #' spatial) is replaced by `fun`. The new geometry is always EPSG:4326.
+#' @param index_col Name of the index column in the vectorized-mode output
 #' @inheritParams template_h3_base
 #' @keywords internal
 #' @noRd
@@ -114,12 +115,15 @@ template_h3_to_spatial <- function(
     quiet = FALSE,
     fun = NULL,
     base_fun = NULL,
-    validate = "h3_is_valid_cell"
+    validate = "h3_is_valid_cell",
+    index_col = "h3string"
 ) {
 
-  ## First, try vectorized option (character or integer64 vector of indexes)
+  ## First, try vectorized option (character or integer64 vector of indexes):
+  ## a duckspatial_df or an sfc, depending on mode
   if (is.null(conn) && is_vector_input(x) && !is.null(base_fun)) {
-    return(as_sfc_4326(get_vectorized_result(x, base_fun, validate)))
+    assert_mode(mode)
+    return(get_vectorized_spatial(x, base_fun, validate, index_col, mode))
   }
 
   # 1. Prepare the input in the target connection
