@@ -38,6 +38,15 @@ template_h3_base <- function(
     return(res)
   }
 
+  ## Functions without a vectorized mode (e.g. they need two columns) would
+  ## otherwise take a vector for a table name and fail with an obscure error
+  if (is.null(conn) && is.null(build_query) && (is.numeric(x) || (is.character(x) && length(x) > 1))) {
+    cli::cli_abort(c(
+      "This function has no vectorized mode.",
+      "i" = "{.arg x} must be a data frame, {.cls sf}, lazy table, or a table name together with {.arg conn}."
+    ))
+  }
+
   # 0. Validate inputs
   ## `new_column` can have several names when `fun` has one expression each
   if (length(new_column) == 1L) {
@@ -55,6 +64,8 @@ template_h3_base <- function(
   duckspatial:::assert_logic(overwrite, "overwrite")
   duckspatial:::assert_logic(quiet, "quiet")
   duckspatial:::assert_name(mode, "mode")
+  ## set up the duckh3 default connection if it will be needed
+  ensure_default_conn(x, conn)
 
 
   # 1. Prepare inputs
@@ -101,7 +112,7 @@ template_h3_base <- function(
   ## since the input of this function can be a non-spatial data frame, x_geom can return
   ## an empty value
   x_geom <- sf_col_x %||% duckspatial:::get_geom_name(target_conn, x_list$query_name)
-  if (length(x_geom != 0)) duckspatial:::assert_geometry_column(x_geom, x_list)
+  if (length(x_geom) != 0) duckspatial:::assert_geometry_column(x_geom, x_list)
 
   ## 2.2. Build the base query
   if (!is.null(build_query)) {
@@ -117,7 +128,7 @@ template_h3_base <- function(
     geom_clause <- if (length(x_geom) > 0) {
       glue::glue("
         {select_list},
-        {duckspatial:::build_geom_query(quote_ident(x_geom), name, crs_x, 'duckspatial')} AS {quote_ident(x_geom)}"
+        {duckspatial:::build_geom_query(duckspatial:::sql_ident(x_geom), name, crs_x, 'duckspatial')} AS {duckspatial:::sql_ident(x_geom)}"
       )
     } else {
       select_list
@@ -166,9 +177,8 @@ template_h3_to_spatial <- function(
     validate = "h3_is_valid_cell"
 ) {
 
-  # TODO
-  # First, try vectorized option
-  if (is.null(conn) && is.character(x) && !is.null(base_fun)) {
+  ## First, try vectorized option (character or integer64 vector of indexes)
+  if (is.null(conn) && (is.character(x) | is.numeric(x)) && !is.null(base_fun)) {
     res <- get_vectorized_result(x, base_fun, validate)
     return(res)
   }
@@ -179,6 +189,8 @@ template_h3_to_spatial <- function(
   duckspatial:::assert_logic(overwrite, "overwrite")
   duckspatial:::assert_logic(quiet, "quiet")
   duckspatial:::assert_name(mode, "mode")
+  ## set up the duckh3 default connection if it will be needed
+  ensure_default_conn(x, conn)
 
   ## 1.1. Pre-extract attributes  
   sf_col_x <- attr(x, "sf_column")
@@ -218,14 +230,15 @@ template_h3_to_spatial <- function(
   ## 2.1. Get the geometry column name (try to extract from attributes, if not 
   ## available get it from the database)
   x_geom <- sf_col_x %||% duckspatial:::get_geom_name(target_conn, x_list$query_name)
-  if (length(x_geom != 0)) duckspatial:::assert_geometry_column(x_geom, x_list)
+  if (length(x_geom) != 0) duckspatial:::assert_geometry_column(x_geom, x_list)
 
   ## 3.3. Build the columns clause
   if (length(x_geom) == 0) {
     x_geom <- "geometry"
     cols_clause <- glue::glue("*, {duckspatial:::build_geom_query(fun, name, 'EPSG:4326', mode)} AS geometry")
   } else {
-    cols_clause <- glue::glue("* REPLACE ({duckspatial:::build_geom_query(fun, name, crs_x, mode)} AS {quote_ident(x_geom)})")
+    ## the new geometry is always EPSG:4326, whatever the CRS of the input
+    cols_clause <- glue::glue("* REPLACE ({duckspatial:::build_geom_query(fun, name, 'EPSG:4326', mode)} AS {duckspatial:::sql_ident(x_geom)})")
   }
 
   ## 3.3. Build the base query
@@ -296,7 +309,10 @@ template_h3_geom_to_spatial <- function(
   duckspatial:::assert_integer_scalar(resolution, "resolution")
   duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
   duckspatial:::assert_name(mode, "mode")
+  ## set up the duckh3 default connection if it will be needed
+  ensure_default_conn(x, conn)
   containment <- assert_containment(containment)
+  duckspatial:::assert_strict_positive_numeric(buffer_scale, "buffer_scale")
 
   # 1. Manage connection to DB
 
@@ -305,9 +321,7 @@ template_h3_geom_to_spatial <- function(
   sf_col_x <- attr(x, "sf_column")
   mode     <- duckspatial:::get_mode(mode, name)
 
-  if (crs_x$input != "EPSG:4326") {
-    cli::cli_abort("The CRS of the input must be {.val EPSG:4326}, not {.val {crs_x$input}}.")
-  }
+  assert_crs_4326(crs_x)
 
   ## 1.2. Normalize inputs: coerce tbl_duckdb_connection to duckspatial_df,
   ## validate character table names
@@ -353,7 +367,7 @@ template_h3_geom_to_spatial <- function(
   base.query <- glue::glue("
     SELECT
       {x_rest}
-      ST_GeomFromWKB(h3_cell_to_boundary_wkb(cells.h3)) AS {quote_ident(x_geom)}
+      ST_GeomFromWKB(h3_cell_to_boundary_wkb(cells.h3)) AS {duckspatial:::sql_ident(x_geom)}
     FROM
       {x_list$query_name} AS src,
     LATERAL (
@@ -420,7 +434,10 @@ template_h3_geom_to_h3 <- function(
   duckspatial:::assert_integer_scalar(resolution, "resolution")
   duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
   containment <- assert_containment(containment)
+  duckspatial:::assert_strict_positive_numeric(buffer_scale, "buffer_scale")
   duckspatial:::assert_name(mode, "mode")
+  ## set up the duckh3 default connection if it will be needed
+  ensure_default_conn(x, conn)
   if (!h3_format %in% c("string", "bigint")) {
     cli::cli_abort("The {.arg h3_format} is not valid. Valid options: {.val {c('string', 'bigint')}}")
   }
@@ -432,15 +449,13 @@ template_h3_geom_to_h3 <- function(
   sf_col_x <- attr(x, "sf_column")
   mode     <- duckspatial:::get_mode(mode, name)
 
-  if (crs_x$input != "EPSG:4326") {
-    cli::cli_abort("The CRS of the input must be {.val EPSG:4326}, not {.val {crs_x$input}}.")
-  }
+  assert_crs_4326(crs_x)
 
   ## 1.2. Normalize inputs
   x <- suppressWarnings(duckspatial:::normalize_spatial_input(x, conn))
 
   ## 1.3. Resolve connections and handle imports
-  resolve_conn <- duckspatial:::resolve_spatial_connections(x, y = NULL, conn = conn)
+  resolve_conn <- duckspatial:::resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   on.exit(resolve_conn$cleanup(), add = TRUE)
@@ -479,7 +494,7 @@ template_h3_geom_to_h3 <- function(
   base.query <- glue::glue("
     SELECT
       {select_list},
-      {duckspatial:::build_geom_query(quote_ident(x_geom), name, crs_x, 'duckspatial')} AS {quote_ident(x_geom)}
+      {duckspatial:::build_geom_query(duckspatial:::sql_ident(x_geom), name, crs_x, 'duckspatial')} AS {duckspatial:::sql_ident(x_geom)}
     FROM
       {x_list$query_name} AS src;
   ")

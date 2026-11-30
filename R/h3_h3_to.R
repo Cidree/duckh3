@@ -13,7 +13,7 @@
 #' @template quiet
 #'
 #' @details
-#' The four functions differ only in the output format:
+#' The six functions differ only in the output format:
 #' * `ddbh3_h3_to_spatial()` converts H3 indexes to spatial hexagon polygons
 #' * `ddbh3_h3_to_lon()` extracts the longitude of the H3 cell centroid
 #' * `ddbh3_h3_to_lat()` extracts the latitude of the H3 cell centroid
@@ -28,7 +28,7 @@
 #'
 #' @name ddbh3_h3_to
 #' @rdname ddbh3_h3_to
-#' @aliases ddbh3_h3_to_spatial ddbh3_h3_to_lon ddbh3_h3_to_lat ddbh3_strings_to_bigint ddbh3_bigint_to_strings
+#' @aliases ddbh3_h3_to_spatial ddbh3_h3_to_lon ddbh3_h3_to_lat ddbh3_strings_to_bigint ddbh3_bigint_to_strings ddbh3_h3_to_points
 #'
 #' @examples
 #' ## Load needed packages
@@ -125,7 +125,7 @@ ddbh3_h3_to_lon <- function(
   duckspatial:::assert_character_scalar(h3, "h3")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_cell_to_lng({quote_ident(h3)})")
+  built_fun <- glue::glue("h3_cell_to_lng({duckspatial:::sql_ident(h3)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -164,7 +164,7 @@ ddbh3_h3_to_lat <- function(
   duckspatial:::assert_character_scalar(h3, "h3")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_cell_to_lat({quote_ident(h3)})")
+  built_fun <- glue::glue("h3_cell_to_lat({duckspatial:::sql_ident(h3)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -203,7 +203,7 @@ ddbh3_h3_to_spatial <- function(
   # 1. Build parameters string
   built_fun <- glue::glue("
     ST_GeomFromWKB(
-      h3_cell_to_boundary_wkb({quote_ident(h3)})
+      h3_cell_to_boundary_wkb({duckspatial:::sql_ident(h3)})
     )"
   )
 
@@ -243,7 +243,7 @@ ddbh3_strings_to_bigint <- function(
   duckspatial:::assert_character_scalar(h3, "h3")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_string_to_h3({quote_ident(h3)})")
+  built_fun <- glue::glue("h3_string_to_h3({duckspatial:::sql_ident(h3)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -280,7 +280,7 @@ ddbh3_bigint_to_strings <- function(
   duckspatial:::assert_character_scalar(h3, "h3")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_h3_to_string({quote_ident(h3)})")
+  built_fun <- glue::glue("h3_h3_to_string({duckspatial:::sql_ident(h3)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -319,8 +319,8 @@ ddbh3_h3_to_points <- function(
   # 1. Build parameters string
   built_fun <- glue::glue("
     ST_Point(
-      h3_cell_to_lng({quote_ident(h3)}),
-      h3_cell_to_lat({quote_ident(h3)})
+      h3_cell_to_lng({duckspatial:::sql_ident(h3)}),
+      h3_cell_to_lat({duckspatial:::sql_ident(h3)})
     )
   ")
 

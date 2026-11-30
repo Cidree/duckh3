@@ -80,7 +80,7 @@ ddbh3_digits_to_h3 <- function(
   duckspatial:::assert_character_scalar(h3_format, "h3_format")
 
   # 1. Build parameters string
-  args <- glue::glue("{quote_ident(base_cell)}::INTEGER, {quote_ident(digits)}::INTEGER[]")
+  args <- glue::glue("{duckspatial:::sql_ident(base_cell)}::INTEGER, {duckspatial:::sql_ident(digits)}::INTEGER[]")
   built_fun <- switch(
     h3_format,
     "string" = glue::glue("h3_construct_cell_string({args})"),
