@@ -30,7 +30,7 @@
 #' @template returns_tbl
 #'
 #' @name ddbh3_is
-#' @aliases ddbh3_is_pentagon ddbh3_is_valid ddbh3_is_res_class_iii ddbh3_is_edge ddbh3_is_index
+#' @aliases ddbh3_is_pentagon ddbh3_is_h3 ddbh3_is_res_class_iii ddbh3_is_vertex ddbh3_is_edge ddbh3_is_index
 #'
 #' @examples
 #' ## Load needed packages
@@ -136,7 +136,7 @@ ddbh3_is_pentagon <- function(
   duckspatial:::assert_character_scalar(h3, "h3")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_is_pentagon({quote_ident(h3)})")
+  built_fun <- glue::glue("h3_is_pentagon({duckspatial:::sql_ident(h3)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -173,7 +173,7 @@ ddbh3_is_h3 <- function(
   duckspatial:::assert_character_scalar(h3, "h3")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_is_valid_cell({quote_ident(h3)})")
+  built_fun <- glue::glue("h3_is_valid_cell({duckspatial:::sql_ident(h3)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -212,7 +212,7 @@ ddbh3_is_res_class_iii <- function(
   duckspatial:::assert_character_scalar(h3, "h3")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_is_res_class_iii({quote_ident(h3)})")
+  built_fun <- glue::glue("h3_is_res_class_iii({duckspatial:::sql_ident(h3)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -249,7 +249,7 @@ ddbh3_is_vertex <- function(
   duckspatial:::assert_character_scalar(h3vertex, "h3vertex")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_is_valid_vertex({quote_ident(h3vertex)})")
+  built_fun <- glue::glue("h3_is_valid_vertex({duckspatial:::sql_ident(h3vertex)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -288,7 +288,7 @@ ddbh3_is_edge <- function(
   duckspatial:::assert_character_scalar(h3edge, "h3edge")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_is_valid_directed_edge({quote_ident(h3edge)})")
+  built_fun <- glue::glue("h3_is_valid_directed_edge({duckspatial:::sql_ident(h3edge)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -327,7 +327,7 @@ ddbh3_is_index <- function(
   duckspatial:::assert_character_scalar(h3, "h3")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_is_valid_index({quote_ident(h3)})")
+  built_fun <- glue::glue("h3_is_valid_index({duckspatial:::sql_ident(h3)})")
 
   # 2. Pass to template
   template_h3_base(

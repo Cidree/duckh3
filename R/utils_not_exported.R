@@ -56,6 +56,28 @@ create_ddbh3_macros <- function(conn) {
     "CREATE OR REPLACE MACRO ddbh3_get_icosahedron_faces(h3) AS
       h3_get_icosahedron_faces(h3)",
 
+    "CREATE OR REPLACE MACRO ddbh3_get_base_cell_number(h3) AS
+      h3_get_base_cell_number(h3)",
+
+    "CREATE OR REPLACE MACRO ddbh3_child_pos_to_cell(child_pos, parent, resolution) AS
+      h3_child_pos_to_cell(CAST(child_pos AS BIGINT), parent, CAST(resolution AS INTEGER))",
+
+    # ── H3 neighborhood (safe algorithms, as the R functions by default) -------
+    "CREATE OR REPLACE MACRO ddbh3_grid_disk(h3, k) AS
+      h3_grid_disk(h3, CAST(k AS INTEGER))",
+
+    "CREATE OR REPLACE MACRO ddbh3_grid_disk_distances(h3, k) AS
+      flatten(h3_grid_disk_distances(h3, CAST(k AS INTEGER)))",
+
+    "CREATE OR REPLACE MACRO ddbh3_grid_ring(h3, k) AS
+      h3_grid_ring(h3, CAST(k AS INTEGER))",
+
+    "CREATE OR REPLACE MACRO ddbh3_grid_distance(h3start, h3end) AS
+      h3_grid_distance(h3start, h3end)",
+
+    "CREATE OR REPLACE MACRO ddbh3_grid_path_cells(h3start, h3end) AS
+      h3_grid_path_cells(h3start, h3end)",
+
     # ── H3 vertices -------------------------------------------------------------
     "CREATE OR REPLACE MACRO ddbh3_h3_to_vertex(h3, n) AS
       h3_cell_to_vertex(h3, CAST(n AS INTEGER))",
@@ -158,79 +180,36 @@ is_h3_ready_conn <- function(conn) {
 
 
 
+#' Check whether a column of `x` is a list (nested) column
+#'
+#' Local data (data.frame, sf) is checked in R. Lazy tables, `duckspatial_df`
+#' and table names are prepared with `duckspatial:::get_query_list()` and the
+#' column type is read with `DESCRIBE`, so it works whatever the input was
+#' built from (no `compute()` side effects).
+#' @keywords internal
+#' @noRd
 check_nested_column <- function(x, column, conn = NULL) {
 
-  ## For lazy tables (or table names) we query the column type. However, the
-  ## way of finding the source conn and table is different depending of the
-  ## object type
-  if (
-    inherits(x, "duckspatial_df") | inherits(x, "tbl_duckdb_connection") |
-      (is.character(x) && !is.null(conn))
-  ) {
-    if (is.character(x)) {
-      tbl_name <- duckspatial:::get_query_name(x)$table_name
-    } else if (inherits(x, "duckspatial_df")) {
-      conn     <- attr(x, "source_conn")
-      tbl_name <- attr(x, "source_table")
-    } else {
-      conn <- dbplyr::remote_con(x)
-      tbl_name <- dbplyr::remote_name(x)
-
-      ## If the name is null, we need to compute the previous lazy
-      ## table to obtain a table name to query
-      if (is.null(tbl_name)) {
-        tbl_comp <- dplyr::compute(x)
-        tbl_name <- dbplyr::remote_name(tbl_comp)
-      }
-    }
-
-    col_type <- DBI::dbGetQuery(
-      conn,
-      glue::glue("SELECT data_type FROM information_schema.columns 
-                  WHERE table_name = {DBI::dbQuoteString(conn, tbl_name)} 
-                  AND column_name = {DBI::dbQuoteString(conn, column)}")
-    )$data_type
-
-    return(grepl("\\[\\]", col_type))
-
-    ## For data.frame and sf we look for a list of characters
-  } else if (inherits(x, "data.frame") | inherits(x, "sf")) {
-    
-    if (inherits(x[[column]], "list")) return(TRUE) else return(FALSE)
-
-    ## For every other case, we consider unnested and let downstream
-    ## processes to manage it
-  } else {
-    return(FALSE)
+  ## Local R data: look at the column itself
+  if (inherits(x, "data.frame") && !inherits(x, "tbl_lazy")) {
+    col <- x[[column]]
+    return(is.list(col) && !inherits(col, "sfc"))
   }
-  
+
+  ## Lazy tables and table names: query the column type in DuckDB
+  is_table_name <- is.character(x) && length(x) == 1 && !is.null(conn)
+  if (inherits(x, "tbl_lazy") || is_table_name) {
+    if (inherits(x, "tbl_lazy")) conn <- dbplyr::remote_con(x)
+    x_list <- duckspatial:::get_query_list(x, conn)
+    on.exit(x_list$cleanup(), add = TRUE)
+    info <- DBI::dbGetQuery(conn, glue::glue("DESCRIBE {x_list$query_name}"))
+    col_type <- info$column_type[tolower(info$column_name) == tolower(column)]
+    return(length(col_type) > 0 && any(grepl("\\[\\]$", col_type)))
+  }
+
+  ## Anything else (e.g. vectors): not nested, let downstream handle it
+  FALSE
 }
-
-
-## e.g. ddbh3_h3_to_lat("8ad02dcc1947fff") 
-# get_vectorized_result <- function(x, fun) {
-
-#   ## Create a random view name
-#   conn      <- duckspatial::ddbs_default_conn()
-#   view_name <- duckspatial:::ddbs_temp_view_name()
-
-#   ## Register the data as a view
-#   duckdb::duckdb_register(conn, view_name, data.frame(x = x))
-#   on.exit(duckdb::duckdb_unregister(conn, view_name))
-
-#   ## Apply function, and return the pulled vector
-#   res <- dplyr::tbl(conn, view_name) |> 
-#     dplyr::mutate(res = dbplyr::sql(glue::glue("{fun}"))) |> 
-#     dplyr::pull("res")
-
-#   if (any(is.na(res))) {
-#     cli::cli_warn("Some elements of {.arg x} are invalid. Returning NA.")
-#   }
-
-#   return(res)
-
-# }
-
 
 
 ## `validate` is the SQL predicate used to check `x` before applying `fun`
@@ -246,10 +225,11 @@ get_vectorized_result <- function(x, fun, validate = "h3_is_valid_cell") {
     ))
   }
 
-  ## Reuse the default connection if it exists: ddbs_default_conn() re-creates
-  ## the duckspatial macros on every call
+  ## Reuse the default connection when h3 is known to be ready on it (setting
+  ## it up again re-creates the macros on every call). Otherwise set it up with
+  ## ddbh3_default_conn(): duckspatial's default has no h3 and rounds UBIGINT
   conn <- getOption("duckspatial_conn", NULL)
-  if (is.null(conn) || !DBI::dbIsValid(conn)) conn <- duckspatial::ddbs_default_conn()
+  if (!is_h3_ready_conn(conn)) conn <- ddbh3_default_conn()
   view_name <- duckspatial:::ddbs_temp_view_name()
 
   duckdb::duckdb_register(conn, view_name, data.frame(x = x))
@@ -268,8 +248,10 @@ get_vectorized_result <- function(x, fun, validate = "h3_is_valid_cell") {
   }
   out <- DBI::dbGetQuery(conn, query)
 
-  if (!is.null(validate) && isFALSE(all(out$ok))) {
-    invalid_h3 <- x[!out$ok]
+  ## NA inputs are not invalid H3: they just return NA
+  invalid <- if (is.null(validate)) FALSE else !is.na(out$ok) & !out$ok
+  if (any(invalid)) {
+    invalid_h3 <- x[invalid]
     hints <- if (is.character(x)) {
       c(
         "*" = "If `x` is a table, `conn` cannot be NULL.",
@@ -286,7 +268,8 @@ get_vectorized_result <- function(x, fun, validate = "h3_is_valid_cell") {
 
   res <- out$res
 
-  if (any(is.na(res))) {
+  ## Only warn about NA results that do not come from NA inputs
+  if (any(is.na(res) & !is.na(x))) {
     cli::cli_warn("Some elements of {.arg x} are invalid. Returning NA.")
   }
 
@@ -350,6 +333,44 @@ assert_unit <- function(unit, valid) {
 }
 
 
+#' Abort unless the CRS of the input is EPSG:4326
+#'
+#' Uses `duckspatial:::crs_equal()`, so equivalent CRS representations pass
+#' and a missing CRS (NULL or NA) gives the informative error.
+#' @param crs_x CRS of the input, as returned by `duckspatial::ddbs_crs()`
+#' @keywords internal
+#' @noRd
+assert_crs_4326 <- function(crs_x) {
+  if (!duckspatial:::crs_equal(crs_x, "EPSG:4326")) {
+    crs_input <- crs_x$input
+    if (length(crs_input) != 1 || is.na(crs_input) || !nzchar(crs_input)) crs_input <- "none"
+    cli::cli_abort(
+      "The CRS of the input must be {.val EPSG:4326}, not {.val {crs_input}}.",
+      call = parent.frame()
+    )
+  }
+  invisible(TRUE)
+}
+
+
+#' Make sure the default connection is set up for duckh3
+#'
+#' Templates resolve the target connection with
+#' `duckspatial:::resolve_spatial_connections()`, which falls back to
+#' `duckspatial::ddbs_default_conn()` (no h3, `bigint = "numeric"`). When no
+#' connection is given and the input does not carry one, set up the duckh3
+#' default first so it is the one picked.
+#' @keywords internal
+#' @noRd
+ensure_default_conn <- function(x, conn) {
+  if (!is.null(conn) || inherits(x, "tbl_lazy") || !is.null(attr(x, "source_conn"))) {
+    return(invisible(NULL))
+  }
+  if (!is_h3_ready_conn(getOption("duckspatial_conn", NULL))) ddbh3_default_conn()
+  invisible(NULL)
+}
+
+
 #' Evaluate an h3 function that takes a resolution and a unit
 #'
 #' Used by the per-resolution averages (e.g. `h3_get_hexagon_area_avg`).
@@ -367,12 +388,13 @@ get_resolution_constant <- function(resolution, fun, unit, conn = NULL) {
     )
   }
 
-  if (is.null(conn)) conn <- ddbh3_default_conn(threads = 1)
+  conn <- conn %||% ddbh3_default_conn()
   check_installed_h3(conn = conn)
 
   res_list <- paste(as.integer(resolution), collapse = ", ")
+  unit_sql <- duckspatial:::ddbs_quote_sql_string(NULL, unit)
   query <- glue::glue(
-    "SELECT list_transform([{res_list}], lambda r: {fun}(r::INTEGER, '{unit}')) AS v;"
+    "SELECT list_transform([{res_list}], lambda r: {fun}(r::INTEGER, {unit_sql})) AS v;"
   )
   DBI::dbGetQuery(conn, query)$v[[1]]
 
@@ -390,9 +412,9 @@ assert_geom_type_query <- function(conn, query_name, x_geom, geom, multi = TRUE)
   if (isTRUE(multi)) geom <- c(geom, paste0("MULTI", geom))
   allowed <- paste0("'", geom, "'", collapse = ", ")
   invalid_types <- DBI::dbGetQuery(conn, glue::glue("
-    SELECT DISTINCT ST_GeometryType({quote_ident(x_geom)})::VARCHAR AS type
+    SELECT DISTINCT ST_GeometryType({duckspatial:::sql_ident(x_geom)})::VARCHAR AS type
     FROM {query_name}
-    WHERE ST_GeometryType({quote_ident(x_geom)})::VARCHAR NOT IN ({allowed})
+    WHERE ST_GeometryType({duckspatial:::sql_ident(x_geom)})::VARCHAR NOT IN ({allowed})
   "))$type
   if (length(invalid_types) > 0) {
     cli::cli_abort(c(
@@ -418,12 +440,12 @@ build_polygon_cells_lateral <- function(x_geom, resolution, containment) {
   glue::glue("
     SELECT DISTINCT pc.h3
     FROM (
-      SELECT (unnest(ST_Dump(src.{quote_ident(x_geom)}))).geom AS geom
+      SELECT (unnest(ST_Dump(src.{duckspatial:::sql_ident(x_geom)}))).geom AS geom
     ) AS parts,
     LATERAL (
       SELECT unnest(
         h3_polygon_wkb_to_cells_experimental(
-          ST_AsWKB(parts.geom), {resolution}, '{containment}'
+          ST_AsWKB(parts.geom), {resolution}, {duckspatial:::ddbs_quote_sql_string(NULL, containment)}
         )
       ) AS h3
     ) AS pc
@@ -456,8 +478,8 @@ build_line_cells_lateral <- function(x_geom, resolution, containment, buffer_sca
                  ST_GeomFromWKB(
                    h3_cell_to_boundary_wkb(
                      h3_latlng_to_cell(
-                       ST_Y(ST_Centroid(src.{quote_ident(x_geom)})),
-                       ST_X(ST_Centroid(src.{quote_ident(x_geom)})),
+                       ST_Y(ST_Centroid(src.{duckspatial:::sql_ident(x_geom)})),
+                       ST_X(ST_Centroid(src.{duckspatial:::sql_ident(x_geom)})),
                        {resolution}
                      )
                    )
@@ -466,17 +488,17 @@ build_line_cells_lateral <- function(x_geom, resolution, containment, buffer_sca
       ) AS e
     ) AS r,
     LATERAL (
-      SELECT (unnest(ST_Dump(ST_Buffer(src.{quote_ident(x_geom)}, r.buf)))).geom AS geom
+      SELECT (unnest(ST_Dump(ST_Buffer(src.{duckspatial:::sql_ident(x_geom)}, r.buf)))).geom AS geom
     ) AS parts,
     LATERAL (
       SELECT unnest(
         h3_polygon_wkb_to_cells_experimental(
-          ST_AsWKB(parts.geom), {resolution}, '{containment}'
+          ST_AsWKB(parts.geom), {resolution}, {duckspatial:::ddbs_quote_sql_string(NULL, containment)}
         )
       ) AS h3
     ) AS pc
     WHERE ST_Intersects(
-      src.{quote_ident(x_geom)},
+      src.{duckspatial:::sql_ident(x_geom)},
       ST_GeomFromWKB(h3_cell_to_boundary_wkb(pc.h3))
     )
   ")
@@ -489,61 +511,24 @@ build_line_cells_lateral <- function(x_geom, resolution, containment, buffer_sca
 #' @keywords internal
 check_installed_h3 <- function(conn = NULL) {
 
-    # 1. Resolve and validate inputs
-    if (is_h3_ready_conn(conn)) return(invisible(TRUE))
-    duckspatial:::dbConnCheck(conn)
+  ## The default connection is cached once h3 is known to be ready on it
+  if (is_h3_ready_conn(conn)) return(invisible(TRUE))
+  duckspatial:::dbConnCheck(conn)
 
-    # 2. Query the extension catalog
-    info <- DBI::dbGetQuery(
-        conn,
-        "SELECT * FROM duckdb_extensions() WHERE extension_name = 'h3'"
-    )
+  ## Installed and loaded (loads it if it is installed but not loaded)
+  if (!isTRUE(duckspatial:::check_loaded_extension(conn, "h3"))) {
+    cli::cli_abort(c(
+      "i" = "Extension {.val h3} is not installed in this connection.",
+      "*" = "Create a default connection with {.run duckh3::ddbh3_default_conn()} to set it up",
+      "*" = "Or create one with {.fn duckh3::ddbh3_create_conn}"
+    ))
+  }
 
-    if (nrow(info) == 0) {
-        cli::cli_abort(c(
-            "i" = "Extension {.val h3} was not found in duckdb_extensions.",
-            "*" = "Create a default connection with {.run duckh3::ddbh3_default_conn()} to set it up",
-            "*" = "Or create a connection, and install the spatial and h3 extensions manually"
-        ))
-    }
-  
-    if (isFALSE(info$installed)) {
-         cli::cli_abort(c(
-             "i" = "Extension {.val h3} was not found in duckdb_extensions.",
-             "*" = "Create a default connection with {.run duckh3::ddbh3_default_conn()} to set it up",
-             "*" = "Or create a connection, and install the spatial and h3 extensions manually"
-         ))
-     }
-  
-    if (isFALSE(info$loaded)) {
-         cli::cli_abort(c(
-             "i" = "Extension {.val h3} {info$extension_version} is installed but not loaded",
-             "*" = "Create a default connection with {.run duckh3::ddbh3_default_conn()} to set it up"
-         ))
-     }
+  ## Only cache the default connection (already kept alive by options())
+  if (identical(conn, getOption("duckspatial_conn", NULL))) .ddbh3_env$h3_conn <- conn
 
-    ## Only cache the default connection (already kept alive by options())
-    if (identical(conn, getOption("duckspatial_conn", NULL))) .ddbh3_env$h3_conn <- conn
+  invisible(TRUE)
 
-    invisible(TRUE)
-
-}
-
-
-
-#' Quote a column name as a SQL identifier
-#'
-#' Wraps `x` in double quotes (escaping embedded ones), so user-supplied column
-#' names with spaces, reserved words or quotes are referenced as columns and
-#' never executed as SQL.
-#'
-#' @param x character vector with column names
-#'
-#' @keywords internal
-#' @noRd
-#' @returns a character vector with the quoted identifiers
-quote_ident <- function(x) {
-  as.character(DBI::dbQuoteIdentifier(DBI::ANSI(), x))
 }
 
 
@@ -578,14 +563,14 @@ build_new_column_select <- function(
   ## Columns of the input (DuckDB identifiers are case-insensitive)
   x_cols <- names(DBI::dbGetQuery(conn, glue::glue("SELECT * FROM {query_name} LIMIT 0")))
   exclude_clause <- if (length(exclude) > 0) {
-    glue::glue(" EXCLUDE ({paste(quote_ident(exclude), collapse = ', ')})")
+    glue::glue(" EXCLUDE ({paste(duckspatial:::sql_ident(exclude), collapse = ', ')})")
   } else {
     ""
   }
 
   ## `new_column` and `expr` can be equal-length vectors (several new columns):
   ## existing columns are replaced in place, the rest are appended
-  items    <- paste(expr, "AS", quote_ident(new_column))
+  items    <- paste(expr, "AS", duckspatial:::sql_ident(new_column))
   existing <- tolower(new_column) %in% tolower(x_cols)
 
   replace_clause <- if (any(existing)) {
@@ -635,13 +620,11 @@ create_h3_table <- function(conn, name, query, overwrite, quiet) {
   }
 
   ## Names of the target and of the staging table (same schema as the target)
+  ## (get_query_name() splits "schema.table", so the staging table is created
+  ## in the target's schema and the rename keeps it there)
   name_list     <- duckspatial:::get_query_name(name)
-  staging_table <- basename(tempfile(paste0(name_list$table_name, "_ddbh3_staging_")))
-  staging_name  <- if (length(name) == 2) {
-    paste(name_list$schema_name, staging_table, sep = ".")
-  } else {
-    staging_table
-  }
+  staging_table <- duckspatial:::ddbs_temp_table_name()
+  staging_name  <- duckspatial:::sql_table(c(name_list$schema_name, staging_table))
 
   ## 1. Materialize the result before touching the target table
   DBI::dbExecute(conn, glue::glue("CREATE TABLE {staging_name} AS {query}"))
@@ -650,15 +633,17 @@ create_h3_table <- function(conn, name, query, overwrite, quiet) {
     add = TRUE
   )
 
-  ## 2. Swap the staging table in place of the target
+  ## 2. Swap the staging table in place of the target (overwrite_table() drops
+  ## the target, whether it is a table or a view, and reports it)
   DBI::dbWithTransaction(conn, {
-    DBI::dbExecute(conn, glue::glue("DROP TABLE IF EXISTS {name_list$query_name}"))
+    duckspatial:::overwrite_table(name_list$query_name, conn, quiet, overwrite = TRUE)
     DBI::dbExecute(
       conn,
-      glue::glue("ALTER TABLE {staging_name} RENAME TO {name_list$table_name}")
+      glue::glue(
+        "ALTER TABLE {staging_name} RENAME TO {duckspatial:::sql_ident(name_list$table_name)}"
+      )
     )
   })
-  if (isFALSE(quiet)) cli::cli_alert_info("Table <{name_list$query_name}> dropped")
 
   duckspatial:::feedback_query(quiet)
   invisible(TRUE)

@@ -1,3 +1,3 @@
-#' @param nested Logical. If `TRUE`, children are returned as a nested list
-#'   column (one row per parent cell). If `FALSE` (default), the result is
-#'   unnested so each child cell occupies its own row.
+#' @param nested Logical. If `TRUE`, the result is returned as a list column
+#'   (one row per input row). If `FALSE` (default), the list is unnested so
+#'   each element occupies its own row.

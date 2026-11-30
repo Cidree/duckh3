@@ -9,8 +9,10 @@
 #' or .db extension. Defaults to "memory".
 #' @template threads
 #' @template memory_limit_gb
-#' @param bigint String. How to handle 64-bit integers. One of "integer64" or "numeric"
-#' @param ... Other parameters passed to `DBI::dbConnect()`
+#' @param bigint String. How to handle 64-bit integers. One of `"integer64"`
+#' (default) or `"numeric"`. Use `"integer64"`: with `"numeric"`, H3 indexes
+#' stored as `UBIGINT` are silently rounded.
+#' @param ... Other parameters passed to [duckspatial::ddbs_create_conn()]
 #'
 #' @returns A `duckdb_connection`
 #' @export
@@ -39,6 +41,14 @@ ddbh3_create_conn <- function(
   bigint = "integer64",
   ...
 ) {
+
+  # Warn about rounded UBIGINT H3 indexes
+  if (!identical(bigint, "integer64")) {
+    cli::cli_warn(c(
+      "{.code bigint = \"{bigint}\"} rounds H3 indexes stored as UBIGINT.",
+      "i" = "Use {.code bigint = \"integer64\"} to keep them exact."
+    ))
+  }
 
   # Creates a connection with the Spatial extension
   conn <- duckspatial::ddbs_create_conn(
@@ -74,12 +84,25 @@ ddbh3_create_conn <- function(
 #' Default is TRUE.
 #' @param upgrade_h3 Logical. If TRUE, will attempt to upgrade the h3 extension
 #' @param ... Additional parameters to pass to [duckspatial::ddbs_create_conn()]
+#' (e.g. `threads`). If a default connection already exists, `threads` and
+#' `memory_limit_gb` are applied to it, and the rest are ignored with a warning.
+#'
+#' @details
+#' The default connection is shared with `duckspatial` (it is stored in
+#' `options("duckspatial_conn")`). It always uses `bigint = "integer64"`, so
+#' H3 indexes stored as `UBIGINT` are not rounded: if `duckspatial` already
+#' created a default connection with `bigint = "numeric"`, it is replaced with
+#' a warning.
 #'
 #' @returns Invisibly, the default `duckdb_connection`
 #'
 #' @export
 #' @examples
-#' # Get or create default connection
+#' ## Get or create the default connection
+#' conn <- ddbh3_default_conn(threads = 1)
+#'
+#' ## Calling it again returns the same connection
+#' identical(conn, ddbh3_default_conn())
 ddbh3_default_conn <- function(
   create = TRUE,
   upgrade_h3 = FALSE,
@@ -105,6 +128,22 @@ ddbh3_default_conn <- function(
       "i" = "Call {.fn ddbh3_default_conn} before any {.pkg duckspatial} function to avoid this."
     ))
     conn <- NULL
+  }
+
+  # If a connection already exists, apply the settings that can be changed on
+  # it (threads, memory limit) and warn about the rest
+  if (!is.null(conn) && ...length() > 0) {
+    dots <- list(...)
+    duckspatial::ddbs_set_resources(
+      conn, threads = dots$threads, memory_limit_gb = dots$memory_limit_gb
+    )
+    ignored <- setdiff(names(dots), c("threads", "memory_limit_gb"))
+    if (length(ignored) > 0) {
+      cli::cli_warn(c(
+        "A default connection already exists, so {.arg {ignored}} {?is/are} ignored.",
+        "i" = "Stop it with {.code duckspatial::ddbs_stop_conn(duckh3::ddbh3_default_conn())} to create a new one."
+      ))
+    }
   }
 
   # Create new connection if needed

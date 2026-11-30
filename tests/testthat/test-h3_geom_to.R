@@ -562,3 +562,21 @@ testthat::describe("geometry type is validated on the prepared input", {
   })
 
 })
+
+
+# Regressions (review, Nov 2026) ------------------------------------------------
+
+testthat::describe("geometry to H3 regressions", {
+
+  testthat::it("validates buffer_scale", {
+    expect_error(ddbh3_lines_to_h3(line_sf, 7, buffer_scale = "a"), "buffer_scale")
+    expect_error(ddbh3_lines_to_spatial(line_sf, 7, buffer_scale = -1), "buffer_scale")
+  })
+
+  testthat::it("errors informatively on inputs without CRS", {
+    poly_no_crs <- sf::st_set_crs(poly_sf, NA)
+    expect_error(ddbh3_polygons_to_h3(poly_no_crs, 3), "EPSG:4326")
+    expect_error(ddbh3_polygons_to_spatial(poly_no_crs, 3), "EPSG:4326")
+  })
+
+})

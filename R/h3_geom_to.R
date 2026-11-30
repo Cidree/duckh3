@@ -40,7 +40,9 @@
 #' around the line (sized from one cell's footprint in degrees, so it stays
 #' latitude-correct), the buffer is polyfilled, and the candidate cells are
 #' trimmed back to the exact intersecting set with `ST_Intersects` against
-#' the original line.
+#' the original line. For lines, `containment` is therefore applied to the
+#' buffer, not to the line itself: `"full"` or `"center"` only keep cells
+#' fully inside, or centred in, the buffer, and still intersecting the line.
 #'
 #' @template returns_tbl
 #'

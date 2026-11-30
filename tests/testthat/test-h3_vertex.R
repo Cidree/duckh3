@@ -1321,3 +1321,35 @@ testthat::describe("vertex functions work in vectorized mode", {
   })
 
 })
+
+
+# Regressions (review, Nov 2026) ------------------------------------------------
+
+testthat::describe("ddbh3_vertex_to_spatial() with nested vertexes", {
+
+  testthat::it("writes MULTIPOINTs to a table with `name`", {
+    conn <- reset_conn_alt()
+    ddbh3_h3_to_vertexes(
+      data.frame(h3string = "8a1fb46622dffff"), nested = TRUE,
+      conn = conn, name = "vtx_in", quiet = TRUE
+    )
+    expect_true(ddbh3_vertex_to_spatial("vtx_in", conn = conn, name = "vtx_out", quiet = TRUE))
+    res <- DBI::dbGetQuery(conn, "SELECT ST_GeometryType(geometry)::VARCHAR AS t FROM vtx_out")
+    expect_equal(res$t, "MULTIPOINT")
+  })
+
+  testthat::it("works on sf inputs whatever the geometry column is called", {
+    sfg <- sf::st_as_sf(
+      data.frame(h3string = "8a1fb46622dffff", x = 0, y = 0),
+      coords = c("x", "y"), crs = 4326
+    )
+    sf::st_geometry(sfg) <- "geom"
+    res <- ddbh3_h3_to_vertexes(sfg, nested = TRUE) |>
+      ddbh3_vertex_to_spatial() |>
+      duckspatial::ddbs_collect()
+    expect_equal(nrow(res), 1)
+    expect_false("geom_1" %in% names(res))
+    expect_equal(as.character(sf::st_geometry_type(res)), "MULTIPOINT")
+  })
+
+})

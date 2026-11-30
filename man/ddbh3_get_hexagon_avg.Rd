@@ -18,8 +18,10 @@ resolutions}
 \code{ddbh3_get_hexagon_area_avg()}, one of \code{"m^2"} (default) or \code{"km^2"}. For
 \code{ddbh3_get_hexagon_edge_length_avg()}, one of \code{"m"} (default) or \code{"km"}.}
 
-\item{conn}{A connection object to a DuckDB database. If \code{NULL}, the function
-runs on a temporary DuckDB database.}
+\item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
+table name. If \code{NULL} (the default), the connection of a lazy input
+(\code{tbl_lazy} or \code{duckspatial_df}) is used when there is one; otherwise
+the default connection from \code{\link[=ddbh3_default_conn]{ddbh3_default_conn()}} is used.}
 }
 \value{
 A numeric vector with one value per element of \code{resolution}

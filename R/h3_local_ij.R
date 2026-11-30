@@ -115,7 +115,7 @@ ddbh3_h3_to_local_ij <- function(
   }
 
   # 1. Build parameters string (one expression per new column)
-  ij_fun    <- glue::glue("h3_cell_to_local_ij({quote_ident(origin)}, {quote_ident(h3)})")
+  ij_fun    <- glue::glue("h3_cell_to_local_ij({duckspatial:::sql_ident(origin)}, {duckspatial:::sql_ident(h3)})")
   built_fun <- c(glue::glue("{ij_fun}[1]"), glue::glue("{ij_fun}[2]"))
 
   # 2. Pass to template
@@ -158,7 +158,7 @@ ddbh3_local_ij_to_h3 <- function(
   # 1. Build parameters string
   built_fun <- glue::glue(
     "h3_local_ij_to_cell(",
-    "{quote_ident(origin)}, {quote_ident(i)}::INTEGER, {quote_ident(j)}::INTEGER)"
+    "{duckspatial:::sql_ident(origin)}, {duckspatial:::sql_ident(i)}::INTEGER, {duckspatial:::sql_ident(j)}::INTEGER)"
   )
 
   # 2. Pass to template

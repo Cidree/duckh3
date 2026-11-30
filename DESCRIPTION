@@ -21,28 +21,28 @@ Authors@R: c(
         role = "aut",
         comment = c(ORCID = "0000-0003-2125-7465")
     ))
-Description: Fast & memory-efficient functions to analyze and manipulate large 
-            data sets. It leverages the fast analytical 
-            capabilities of 'DuckDB' and its spatial extension (see <https://duckdb.org/community_extensions/extensions/h3>) 
-            while maintaining compatibility with R’s spatial data ecosystem to 
-            work with spatial vector data.
+Description: Fast & memory-efficient functions to work with the 'H3'
+            hierarchical hexagonal grid system on large data sets. It
+            leverages the fast analytical capabilities of 'DuckDB' and its
+            community 'h3' extension (see
+            <https://duckdb.org/community_extensions/extensions/h3>), while
+            maintaining compatibility with R's spatial data ecosystem.
 URL: https://cidree.github.io/duckh3/, https://github.com/Cidree/duckh3
 BugReports: https://github.com/Cidree/duckh3/issues
 Encoding: UTF-8
-LazyData: true
 License: GPL (>= 3)
 Imports:
     cli,
     bit64,
     DBI,
     dbplyr,
-    dplyr,
     duckdb (>= 2.0.0),
     duckspatial (>= 1.4.0),
     glue
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
 Suggests: 
+    dplyr,
     knitr,
     quarto,
     sf,

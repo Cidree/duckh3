@@ -1224,3 +1224,15 @@ describe("errors", {
   })
 
 })
+
+
+# Regressions (review, Nov 2026) ------------------------------------------------
+
+testthat::describe("ddbh3_is_*() with NA input", {
+
+  testthat::it("does not warn about invalid elements", {
+    expect_no_warning(res <- ddbh3_is_h3(c("8a1fb46622dffff", NA)))
+    expect_equal(res, c(TRUE, NA))
+  })
+
+})

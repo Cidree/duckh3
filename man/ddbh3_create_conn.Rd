@@ -20,9 +20,11 @@ or .db extension. Defaults to "memory".}
 
 \item{memory_limit_gb}{Numeric. Memory limit in GB. If \code{NULL} (default), the setting is not changed, and DuckDB engine will use 80\% of available operating system memory it detects (warning, on some shared HPC nodes the detected memory might be the full node memory, not the per-job allocation).}
 
-\item{bigint}{String. How to handle 64-bit integers. One of "integer64" or "numeric"}
+\item{bigint}{String. How to handle 64-bit integers. One of \code{"integer64"}
+(default) or \code{"numeric"}. Use \code{"integer64"}: with \code{"numeric"}, H3 indexes
+stored as \code{UBIGINT} are silently rounded.}
 
-\item{...}{Other parameters passed to \code{DBI::dbConnect()}}
+\item{...}{Other parameters passed to \code{\link[duckspatial:ddbs_create_conn]{duckspatial::ddbs_create_conn()}}}
 }
 \value{
 A \code{duckdb_connection}

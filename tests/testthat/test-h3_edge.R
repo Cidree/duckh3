@@ -767,3 +767,19 @@ testthat::describe("edge functions work inside dplyr::mutate()", {
   })
 
 })
+
+
+# Regressions (review, Nov 2026) ------------------------------------------------
+
+testthat::describe("ddbh3_edge_to_spatial() nested check", {
+
+  testthat::it("detects nested edges in a table name", {
+    conn <- reset_conn_alt()
+    ddbh3_h3_to_edges(
+      data.frame(h3string = h3_origin), nested = TRUE,
+      conn = conn, name = "edges_nested", quiet = TRUE
+    )
+    expect_error(ddbh3_edge_to_spatial("edges_nested", conn = conn), "nested")
+  })
+
+})

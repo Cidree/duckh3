@@ -319,7 +319,6 @@ testthat::describe("ddbh3_grid_disk_distances() works in different formats", {
   })
 
   testthat::it("vectorized mode returns the same cells as table mode", {
-    testthat::skip("bug (#8): vectorized base_fun lacks the [2] index used in table mode")
     res_vec <- ddbh3_grid_disk_distances(h3_origin, k = 2)[[1]]
     res_tbl <- ddbh3_grid_disk_distances(
       data.frame(h3string = h3_origin), k = 2, nested = TRUE
@@ -347,17 +346,16 @@ testthat::describe("ddbh3_grid_disk_distances() works in different formats", {
 
 testthat::describe("ddbh3_grid_disk_distances() returns correct cells", {
 
-  testthat::it("k = 1 returns the 6 neighbors of the origin", {
+  testthat::it("k = 1 returns the origin and its 6 neighbors", {
     res <- ddbh3_grid_disk_distances(test_data, k = 1, nested = TRUE) |>
       dplyr::collect()
-    ring <- ddbh3_grid_ring(test_data, k = 1, nested = TRUE) |>
+    disk <- ddbh3_grid_disk(test_data, k = 1, nested = TRUE) |>
       dplyr::collect()
-    expect_true(all(lengths(res$h3neighbors) == 6))
-    expect_true(all(mapply(setequal, res$h3neighbors, ring$h3neighbors)))
+    expect_true(all(lengths(res$h3neighbors) == 7))
+    expect_true(all(mapply(setequal, res$h3neighbors, disk$h3neighbors)))
   })
 
   testthat::it("returns all cells up to distance k", {
-    testthat::skip("bug (#8): [2] index always returns the distance-1 ring, whatever k is")
     res <- ddbh3_grid_disk_distances(test_data, k = 2, nested = TRUE) |>
       dplyr::collect()
     disk <- ddbh3_grid_disk(test_data, k = 2, nested = TRUE) |>
@@ -740,10 +738,9 @@ testthat::describe("ddbh3_grid_path_cells() works in different formats", {
     expect_in("h3path", colnames(dplyr::collect(res)))
   })
 
-  testthat::it("works with character vectors", {
-    testthat::skip("bug (#8): vectorized base_fun references `y`, which get_vectorized_result() never binds")
-    res <- ddbh3_grid_path_cells(h3_origin, h3end = h3_dest)
-    expect_length(res[[1]], 98)
+  testthat::it("has no vectorized mode", {
+    expect_error(ddbh3_grid_path_cells(h3_origin, h3end = h3_dest), "conn|vectorized")
+    expect_error(ddbh3_grid_path_cells(c(h3_origin, h3_dest), h3end = h3_dest), "no vectorized mode")
   })
 
   ## OUTPUT MODES
@@ -936,9 +933,9 @@ testthat::describe("ddbh3_grid_distance() works in different formats", {
     expect_in("grid_distance", colnames(dplyr::collect(res)))
   })
 
-  testthat::it("works with character vectors", {
-    testthat::skip("bug (#8): vectorized base_fun references `y`, which get_vectorized_result() never binds")
-    expect_equal(ddbh3_grid_distance(h3_origin, h3end = h3_dest), 97)
+  testthat::it("has no vectorized mode", {
+    expect_error(ddbh3_grid_distance(h3_origin, h3end = h3_dest), "conn|vectorized")
+    expect_error(ddbh3_grid_distance(c(h3_origin, h3_dest), h3end = h3_dest), "no vectorized mode")
   })
 
   ## OUTPUT MODES
@@ -1080,7 +1077,6 @@ describe("ddbh3_grid_distance() errors", {
 testthat::describe("neighborhood functions work inside dplyr::mutate()", {
 
   testthat::it("grid_distance macro works", {
-    testthat::skip("bug (#8): no ddbh3_* macro is registered for the new functions")
     res <- test_data |>
       dplyr::mutate(d = ddbh3_grid_distance(h3string, h3string)) |>
       dplyr::collect()
@@ -1088,7 +1084,6 @@ testthat::describe("neighborhood functions work inside dplyr::mutate()", {
   })
 
   testthat::it("grid_disk macro works", {
-    testthat::skip("bug (#8): no ddbh3_* macro is registered for the new functions")
     res <- test_data |>
       dplyr::mutate(d = ddbh3_grid_disk(h3string, 1)) |>
       dplyr::collect()
@@ -1233,6 +1228,35 @@ describe("ddbh3_is_neighbor() errors", {
 
   it("requires a table (no vectorized mode)", {
     expect_error(ddbh3_is_neighbor(h3_origin, h3end = h3_neighbor))
+  })
+
+})
+
+
+# Regressions (review, Nov 2026) ------------------------------------------------
+
+testthat::describe("neighborhood functions regressions", {
+
+  testthat::it("quote column names", {
+    df <- data.frame(`my col` = h3_origin, `my end` = h3_dest, check.names = FALSE)
+    expect_no_error(dplyr::collect(ddbh3_grid_disk(df, h3 = "my col")))
+    expect_no_error(dplyr::collect(ddbh3_grid_disk_distances(df, h3 = "my col")))
+    expect_no_error(dplyr::collect(ddbh3_grid_ring(df, h3 = "my col")))
+    expect_no_error(dplyr::collect(ddbh3_grid_path_cells(df, h3start = "my col", h3end = "my end")))
+    expect_no_error(dplyr::collect(ddbh3_grid_distance(df, h3start = "my col", h3end = "my end")))
+  })
+
+  testthat::it("keep pentagon rows with the default (safe) algorithm", {
+    df <- data.frame(h3string = h3_pentagon)
+    expect_gt(nrow(dplyr::collect(ddbh3_grid_disk(df))), 0)
+    expect_gt(nrow(dplyr::collect(ddbh3_grid_ring(df))), 0)
+  })
+
+  testthat::it("reject negative k", {
+    df <- data.frame(h3string = h3_origin)
+    expect_error(ddbh3_grid_disk(df, k = -1), "k")
+    expect_error(ddbh3_grid_ring(df, k = -1), "k")
+    expect_error(ddbh3_grid_disk_distances(df, k = -1), "k")
   })
 
 })

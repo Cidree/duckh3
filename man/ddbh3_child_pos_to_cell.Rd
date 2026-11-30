@@ -28,24 +28,26 @@ ddbh3_child_pos_to_cell(
 \item{character vector}{A vector of values to operate on in vectorized mode (requires \code{conn = NULL}).}
 }}
 
-\item{child_pos}{Numeric. Column name containing the child position index.}
+\item{child_pos}{Character. Name of the column containing the child position
+(a whole number, as returned by \code{\link[=ddbh3_get_child_pos]{ddbh3_get_child_pos()}}).}
 
-\item{parent}{Character. Column name containing the parent H3 cell index.}
+\item{parent}{Character. Name of the column containing the parent H3 cell.}
 
 \item{resolution}{A number specifying the resolution level of the H3
 string (between 0 and 15)}
 
-\item{new_column}{Name of the new column to create on the input data. If NULL,
-the function will return a vector with the result. If the input already has a
-column with this name, it is replaced by the result}
+\item{new_column}{Name of the new column to create on the input data. If the
+input already has a column with this name, it is replaced by the result}
 
-\item{conn}{A connection object to a DuckDB database. If \code{NULL}, the function
-runs on a temporary DuckDB database.}
+\item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
+table name. If \code{NULL} (the default), the connection of a lazy input
+(\code{tbl_lazy} or \code{duckspatial_df}) is used when there is one; otherwise
+the default connection from \code{\link[=ddbh3_default_conn]{ddbh3_default_conn()}} is used.}
 
-\item{name}{A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If \code{NULL} (the default), the function returns the result as an
-\code{sf} object}
+\item{name}{A character string of length one specifying the name of the table
+to create in \code{conn}. Use \code{"schema.table"} to create it in a schema
+other than \code{main}. If \code{NULL} (the default), no table is written and the
+result is returned as described in the Value section.}
 
 \item{mode}{Character. Controls the return type. Options:
 \itemize{
@@ -75,11 +77,29 @@ and the function adds a column. \code{mode} is ignored in this case.}
 \item{\code{sf}}{If the output has geometry and \code{mode = "sf"}.}
 \item{\code{TRUE} (invisibly)}{If \code{name} is provided, a table is created in the connection
 and \code{TRUE} is returned invisibly.}
-\item{vector}{If \code{x} is a character vector and \code{conn = NULL}, the function operates
-in vectorized mode, returning a vector of the same length as \code{x}.}
+\item{vector}{If \code{x} is a vector of indexes (character, or \code{bit64::integer64})
+and \code{conn = NULL}, the function operates in vectorized mode, returning a
+vector (or a list, for functions returning several cells per index) of the
+same length as \code{x}. Not every function has a vectorized mode.}
 }
 }
 \description{
 Get the child H3 cell at a given position within a parent cell at a
 specified child resolution.
+}
+\examples{
+## Load needed packages
+library(duckh3)
+
+## Setup the default connection with h3 and spatial extensions
+## This is a mandatory step to use duckh3 functions
+ddbh3_default_conn(threads = 1)
+
+## Position of a resolution 8 cell within its resolution 6 parent
+cells_tbl <- data.frame(h3string = "88283470a1fffff") |>
+  ddbh3_get_child_pos(resolution = 6) |>
+  ddbh3_get_parent(resolution = 6)
+
+## Back to the resolution 8 cell from the parent and the position
+ddbh3_child_pos_to_cell(cells_tbl, parent = "h3parent", resolution = 8)
 }

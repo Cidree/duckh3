@@ -49,7 +49,7 @@
 #' ## Add column with h3 strings at resolution 8
 #' points_strings_ddbs <- ddbh3_points_to_h3(points_ddbs, 8)
 #' 
-#' ## Add column with h3 ubigint at resolution 10
+#' ## Add column with h3 ubigint at resolution 8
 #' points_bigint_ddbs <- ddbh3_points_to_h3(
 #'   points_ddbs, 
 #'   resolution = 8,
@@ -90,6 +90,8 @@ ddbh3_points_to_spatial <- function(
   duckspatial:::assert_integer_scalar(resolution, "resolution")
   duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
   duckspatial:::assert_name(mode, "mode")
+  ## set up the duckh3 default connection if it will be needed
+  ensure_default_conn(x, conn)
 
   # 1. Manage connection to DB
 
@@ -98,9 +100,7 @@ ddbh3_points_to_spatial <- function(
   sf_col_x <- attr(x, "sf_column")
   mode     <- duckspatial:::get_mode(mode, name)
 
-  if (crs_x$input != "EPSG:4326") {
-    cli::cli_abort("The CRS of the input must be {.val EPSG:4326}, not {.val {crs_x$input}}.")
-  }
+  assert_crs_4326(crs_x)
 
 
   ## 1.2. Normalize inputs: coerce tbl_duckdb_connection to duckspatial_df,
@@ -144,19 +144,18 @@ ddbh3_points_to_spatial <- function(
   )
 
   ## 3.3. Build the base query
-  x_geom <- if (length(x_geom) > 0) x_geom else "geometry"
   base.query <- glue::glue("
     SELECT
       {x_rest}
       {duckspatial:::build_geom_query(
         sprintf(
           'ST_GeomFromWKB(h3_cell_to_boundary_wkb(h3_latlng_to_cell(ST_Y(%s), ST_X(%s), %s)))', 
-          quote_ident(x_geom), quote_ident(x_geom), resolution
+          duckspatial:::sql_ident(x_geom), duckspatial:::sql_ident(x_geom), resolution
         ), 
         name, 
         crs_x, 
         mode
-      )} as {quote_ident(x_geom)}
+      )} as {duckspatial:::sql_ident(x_geom)}
     FROM
       {x_list$query_name};
   ")
@@ -213,6 +212,8 @@ ddbh3_points_to_h3 <- function(
   duckspatial:::assert_integer_scalar(resolution, "resolution")
   duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
   duckspatial:::assert_name(mode, "mode")
+  ## set up the duckh3 default connection if it will be needed
+  ensure_default_conn(x, conn)
 
 
   # 1. Prepare inputs
@@ -222,16 +223,14 @@ ddbh3_points_to_h3 <- function(
   sf_col_x <- attr(x, "sf_column")
   mode     <- duckspatial:::get_mode(mode, name)
 
-  if (crs_x$input != "EPSG:4326") {
-    cli::cli_abort("The CRS of the input must be {.val EPSG:4326}, not {.val {crs_x$input}}.")
-  }
+  assert_crs_4326(crs_x)
 
   ## 1.2. Normalize inputs: coerce tbl_duckdb_connection to duckspatial_df,
   ## validate character table names
   x <- suppressWarnings(duckspatial:::normalize_spatial_input(x, conn))
 
   ## 1.3. Resolve connections and handle imports
-  resolve_conn <- duckspatial:::resolve_spatial_connections(x, y = NULL, conn = conn)
+  resolve_conn <- duckspatial:::resolve_spatial_connections(x, y = NULL, conn = conn, quiet = quiet)
   target_conn  <- resolve_conn$conn
   x            <- resolve_conn$x
   ## register cleanup of the connection
@@ -272,14 +271,14 @@ ddbh3_points_to_h3 <- function(
     cli::cli_abort("The {.arg h3_format} is not valid. Valid options: {.val {c('string', 'bigint')}}")
   )
   ## (replaces new_column if x already has it)
-  h3_expr     <- glue::glue("{st_function}(ST_Y({quote_ident(x_geom)}), ST_X({quote_ident(x_geom)}), {resolution})")
+  h3_expr     <- glue::glue("{st_function}(ST_Y({duckspatial:::sql_ident(x_geom)}), ST_X({duckspatial:::sql_ident(x_geom)}), {resolution})")
   select_list <- build_new_column_select(
     target_conn, x_list$query_name, new_column, h3_expr, exclude = x_geom
   )
   base.query <- glue::glue("
     SELECT
       {select_list},
-      {duckspatial:::build_geom_query(quote_ident(x_geom), name, crs_x, 'duckspatial')} AS {quote_ident(x_geom)}
+      {duckspatial:::build_geom_query(duckspatial:::sql_ident(x_geom), name, crs_x, 'duckspatial')} AS {duckspatial:::sql_ident(x_geom)}
     FROM
       {x_list$query_name};
   ")

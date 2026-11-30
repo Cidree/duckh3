@@ -16,7 +16,7 @@ ddbh3_grid_disk(
   mode = NULL,
   nested = FALSE,
   overwrite = FALSE,
-  safe = FALSE,
+  safe = TRUE,
   quiet = FALSE
 )
 
@@ -44,7 +44,7 @@ ddbh3_grid_ring(
   mode = NULL,
   nested = FALSE,
   overwrite = FALSE,
-  safe = FALSE,
+  safe = TRUE,
   quiet = FALSE
 )
 }
@@ -59,22 +59,24 @@ ddbh3_grid_ring(
 \item{character vector}{A vector of values to operate on in vectorized mode (requires \code{conn = NULL}).}
 }}
 
-\item{k}{Integer. The grid distance (number of neighbor hops). Defaults to \code{1}.}
+\item{k}{Integer. The grid distance (number of neighbor hops), between 0 and
+1500. Defaults to \code{1}.}
 
 \item{h3}{The name of a column in \code{x} containing the H3 strings or
 H3 unsigned 64-bit integers (\code{UBIGINT})}
 
-\item{new_column}{Name of the new column to create on the input data. If NULL,
-the function will return a vector with the result. If the input already has a
-column with this name, it is replaced by the result}
+\item{new_column}{Name of the new column to create on the input data. If the
+input already has a column with this name, it is replaced by the result}
 
-\item{conn}{A connection object to a DuckDB database. If \code{NULL}, the function
-runs on a temporary DuckDB database.}
+\item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
+table name. If \code{NULL} (the default), the connection of a lazy input
+(\code{tbl_lazy} or \code{duckspatial_df}) is used when there is one; otherwise
+the default connection from \code{\link[=ddbh3_default_conn]{ddbh3_default_conn()}} is used.}
 
-\item{name}{A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If \code{NULL} (the default), the function returns the result as an
-\code{sf} object}
+\item{name}{A character string of length one specifying the name of the table
+to create in \code{conn}. Use \code{"schema.table"} to create it in a schema
+other than \code{main}. If \code{NULL} (the default), no table is written and the
+result is returned as described in the Value section.}
 
 \item{mode}{Character. Controls the return type. Options:
 \itemize{
@@ -86,17 +88,17 @@ per-function via this argument. Per-function overrides global setting.
 It only applies when the output has a geometry column, and is ignored
 otherwise.}
 
-\item{nested}{Logical. If \code{TRUE}, children are returned as a nested list
-column (one row per parent cell). If \code{FALSE} (default), the result is
-unnested so each child cell occupies its own row.}
+\item{nested}{Logical. If \code{TRUE}, the result is returned as a list column
+(one row per input row). If \code{FALSE} (default), the list is unnested so
+each element occupies its own row.}
 
 \item{overwrite}{Boolean. whether to overwrite the existing table if it exists. Defaults
 to \code{FALSE}. This argument is ignored when \code{name} is \code{NULL}.}
 
-\item{safe}{A logical value. If \code{TRUE} (default), uses safe algorithms
-that correctly handle pentagonal distortion. If \code{FALSE}, uses faster
-unsafe algorithms which may fail or produce incorrect results near
-pentagons.}
+\item{safe}{Logical. If \code{TRUE} (default), uses the safe algorithm, which
+correctly handles pentagons. If \code{FALSE}, uses the faster unsafe algorithm,
+which returns no cells when it hits a pentagon (so, with \code{nested = FALSE},
+those rows are dropped).}
 
 \item{quiet}{A logical value. If \code{TRUE}, suppresses any informational messages.
 Defaults to \code{FALSE}.}
@@ -113,8 +115,10 @@ and the function adds a column. \code{mode} is ignored in this case.}
 \item{\code{sf}}{If the output has geometry and \code{mode = "sf"}.}
 \item{\code{TRUE} (invisibly)}{If \code{name} is provided, a table is created in the connection
 and \code{TRUE} is returned invisibly.}
-\item{vector}{If \code{x} is a character vector and \code{conn = NULL}, the function operates
-in vectorized mode, returning a vector of the same length as \code{x}.}
+\item{vector}{If \code{x} is a vector of indexes (character, or \code{bit64::integer64})
+and \code{conn = NULL}, the function operates in vectorized mode, returning a
+vector (or a list, for functions returning several cells per index) of the
+same length as \code{x}. Not every function has a vectorized mode.}
 }
 }
 \description{
@@ -126,8 +130,9 @@ These functions differ in how they traverse and select neighborhood cells:
 \itemize{
 \item \strong{\code{ddbh3_grid_disk()}}: Returns all H3 cells within a grid distance
 \code{k} from the origin cell (inclusive of all rings from distance 0 up to \code{k}).
-\item \strong{\code{dbh3_grid_disk_distances()}}: Similar to grid disk, but leverages the
-underlying distance-aware function variant to extract neighborhood cells.
+\item \strong{\code{ddbh3_grid_disk_distances()}}: Returns the same cells as
+\code{ddbh3_grid_disk()}, computed with the distance-aware variant of the
+algorithm (the cells are ordered by distance to the origin, from 0 to \code{k}).
 \item \strong{\code{ddbh3_grid_ring()}}: Returns only the exact hollow ring of H3 cells
 located at the specific distance \code{k} from the origin cell, excluding
 all inner cells.
@@ -143,4 +148,10 @@ points_tbl <- ddbh3_lonlat_to_h3(points_tbl, resolution = 6)
 
 # Get grid disk (k = 1)
 ddbh3_grid_disk(points_tbl, k = 1)
+
+# Same cells, computed with the distance-aware algorithm
+ddbh3_grid_disk_distances(points_tbl, k = 1)
+
+# Only the cells at exactly k = 2 steps (hollow ring), nested
+ddbh3_grid_ring(points_tbl, k = 2, nested = TRUE)
 }

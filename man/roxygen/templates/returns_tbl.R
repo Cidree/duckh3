@@ -9,6 +9,8 @@
 #'     \item{`sf`}{If the output has geometry and `mode = "sf"`.}
 #'     \item{`TRUE` (invisibly)}{If `name` is provided, a table is created in the connection
 #'       and `TRUE` is returned invisibly.}
-#'     \item{vector}{If `x` is a character vector and `conn = NULL`, the function operates
-#'       in vectorized mode, returning a vector of the same length as `x`.}
+#'     \item{vector}{If `x` is a vector of indexes (character, or `bit64::integer64`)
+#'       and `conn = NULL`, the function operates in vectorized mode, returning a
+#'       vector (or a list, for functions returning several cells per index) of the
+#'       same length as `x`. Not every function has a vectorized mode.}
 #'   }

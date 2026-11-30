@@ -5,7 +5,8 @@
 #' grid distances (k-rings and hollow rings).
 #'
 #' @template x
-#' @param k Integer. The grid distance (number of neighbor hops). Defaults to `1`.
+#' @param k Integer. The grid distance (number of neighbor hops), between 0 and
+#'   1500. Defaults to `1`.
 #' @template h3
 #' @template new_column
 #' @template nested
@@ -20,8 +21,9 @@
 #' These functions differ in how they traverse and select neighborhood cells:
 #' * __`ddbh3_grid_disk()`__: Returns all H3 cells within a grid distance 
 #'     \code{k} from the origin cell (inclusive of all rings from distance 0 up to `k`).
-#' * __`dbh3_grid_disk_distances()`__: Similar to grid disk, but leverages the 
-#'     underlying distance-aware function variant to extract neighborhood cells.
+#' * __`ddbh3_grid_disk_distances()`__: Returns the same cells as
+#'     `ddbh3_grid_disk()`, computed with the distance-aware variant of the
+#'     algorithm (the cells are ordered by distance to the origin, from 0 to `k`).
 #' * __`ddbh3_grid_ring()`__: Returns only the exact hollow ring of H3 cells 
 #'     located at the specific distance `k` from the origin cell, excluding 
 #'     all inner cells.
@@ -41,6 +43,12 @@
 #' 
 #' # Get grid disk (k = 1)
 #' ddbh3_grid_disk(points_tbl, k = 1)
+#' 
+#' # Same cells, computed with the distance-aware algorithm
+#' ddbh3_grid_disk_distances(points_tbl, k = 1)
+#' 
+#' # Only the cells at exactly k = 2 steps (hollow ring), nested
+#' ddbh3_grid_ring(points_tbl, k = 2, nested = TRUE)
 NULL
 
 
@@ -56,7 +64,7 @@ ddbh3_grid_disk <- function(
     mode = NULL,
     nested = FALSE,
     overwrite = FALSE,
-    safe = FALSE,
+    safe = TRUE,
     quiet = FALSE
 ) {
   
@@ -65,15 +73,16 @@ ddbh3_grid_disk <- function(
   duckspatial:::assert_logic(safe, "safe")
   duckspatial:::assert_character_scalar(h3, "h3")
   duckspatial:::assert_integer_scalar(k, "k")
+  duckspatial:::assert_numeric_interval(k, 0, 1500, "k")
 
   # Select safe vs unsafe function variant
   base_fname <- if (isTRUE(safe)) "h3_grid_disk" else "h3_grid_disk_unsafe"
 
   # 1. Build parameters string
   if (isTRUE(nested)) {
-    built_fun <- glue::glue("{base_fname}({h3}, {k})")
+    built_fun <- glue::glue("{base_fname}({duckspatial:::sql_ident(h3)}, {k})")
   } else {
-    built_fun <- glue::glue("UNNEST({base_fname}({h3}, {k}))")
+    built_fun <- glue::glue("UNNEST({base_fname}({duckspatial:::sql_ident(h3)}, {k}))")
   }
 
   # 2. Pass to template
@@ -113,16 +122,15 @@ ddbh3_grid_disk_distances <- function(
   duckspatial:::assert_logic(safe, "safe")
   duckspatial:::assert_character_scalar(h3, "h3")
   duckspatial:::assert_integer_scalar(k, "k")
+  duckspatial:::assert_numeric_interval(k, 0, 1500, "k")
 
   # Select safe vs unsafe function variant
   base_fname <- if (isTRUE(safe)) "h3_grid_disk_distances" else "h3_grid_disk_distances_unsafe"
 
-  # 1. Build parameters string using list indexing [2] to get the cells
-  if (isTRUE(nested)) {
-    built_fun <- glue::glue("{base_fname}({h3}, {k})[2]")
-  } else {
-    built_fun <- glue::glue("unnest({base_fname}({h3}, {k})[2])")
-  }
+  # 1. Build parameters string. The extension returns one list of cells per
+  # distance (0 to k), so they are flattened into a single list of cells
+  built_fun <- glue::glue("flatten({base_fname}({duckspatial:::sql_ident(h3)}, {k}))")
+  if (!isTRUE(nested)) built_fun <- glue::glue("UNNEST({built_fun})")
 
   # 2. Pass to template
   template_h3_base(
@@ -134,7 +142,7 @@ ddbh3_grid_disk_distances <- function(
     overwrite = overwrite,
     quiet = quiet,
     fun = built_fun,
-    base_fun = glue::glue("{base_fname}(x, {k})")
+    base_fun = glue::glue("flatten({base_fname}(x, {k}))")
   ) 
 
 }
@@ -152,7 +160,7 @@ ddbh3_grid_ring <- function(
     mode = NULL,
     nested = FALSE,
     overwrite = FALSE,
-    safe = FALSE,
+    safe = TRUE,
     quiet = FALSE
 ) {
   
@@ -161,15 +169,16 @@ ddbh3_grid_ring <- function(
   duckspatial:::assert_logic(safe, "safe")
   duckspatial:::assert_character_scalar(h3, "h3")
   duckspatial:::assert_integer_scalar(k, "k")
+  duckspatial:::assert_numeric_interval(k, 0, 1500, "k")
 
   # Select safe vs unsafe function variant
   base_fname <- if (isTRUE(safe)) "h3_grid_ring" else "h3_grid_ring_unsafe"
 
   # 1. Build parameters string
   if (isTRUE(nested)) {
-    built_fun <- glue::glue("{base_fname}({h3}, {k})")
+    built_fun <- glue::glue("{base_fname}({duckspatial:::sql_ident(h3)}, {k})")
   } else {
-    built_fun <- glue::glue("UNNEST({base_fname}({h3}, {k}))")
+    built_fun <- glue::glue("UNNEST({base_fname}({duckspatial:::sql_ident(h3)}, {k}))")
   }
 
   # 2. Pass to template
@@ -195,7 +204,8 @@ ddbh3_grid_ring <- function(
 #' grid disk of a specified grid distance \code{k}.
 #'
 #' @param k Integer. The maximum grid distance (k-ring radius).
-#' @param conn A DuckDB connection object. If `NULL`, uses or creates the default connection.
+#' @param conn A DuckDB connection object. If `NULL`, uses (or creates) the
+#'   default connection from [ddbh3_default_conn()].
 #'
 #' @return An integer scalar representing the maximum number of cells.
 #' @export
@@ -210,9 +220,8 @@ ddbh3_max_grid_disk_size <- function(k = 1, conn = NULL) {
   duckspatial:::assert_numeric_interval(k, 0, 1500, "k")
 
   # 1. Ensure connection exists
-  if (is.null(conn)) {
-    conn <- ddbh3_default_conn(threads = 1)
-  }
+  conn <- conn %||% ddbh3_default_conn()
+  check_installed_h3(conn = conn)
 
   # 2. Query DuckDB for the scalar result
   query <- glue::glue("SELECT h3_max_grid_disk_size({k}) AS max_size;")
@@ -250,8 +259,7 @@ ddbh3_max_grid_disk_size <- function(k = 1, conn = NULL) {
 #' ## Load packages
 #' library(duckh3)
 #' library(duckspatial)
-#' library(sf)
-#' ddbh3_default_conn()
+#' ddbh3_default_conn(threads = 1)
 #' 
 #' ## Create a data frame with the start and end of the path
 #' h3_tbl <- data.frame(
@@ -259,7 +267,7 @@ ddbh3_max_grid_disk_size <- function(k = 1, conn = NULL) {
 #'   h3end   = "883923d04dfffff"
 #' )
 #' 
-#' ## Get the number of cells distance between them
+#' ## Get the cells of the path between them
 #' h3path_tbl <- ddbh3_grid_path_cells(
 #'   h3_tbl,
 #'   h3start = "h3start",
@@ -278,9 +286,11 @@ ddbh3_max_grid_disk_size <- function(k = 1, conn = NULL) {
 #'   ddbs_collect()
 #' 
 #' ## Visualize the path
-#' plot(h3path_sf$geometry)
-#' plot(start_sf, add = TRUE, col = "red")
-#' plot(end_sf, add = TRUE, col = "blue")
+#' if (requireNamespace("sf", quietly = TRUE)) {
+#'   plot(sf::st_geometry(h3path_sf))
+#'   plot(sf::st_geometry(start_sf), add = TRUE, col = "red")
+#'   plot(sf::st_geometry(end_sf), add = TRUE, col = "blue")
+#' }
 ddbh3_grid_path_cells <- function(
     x,
     h3start = "h3string",
@@ -302,9 +312,9 @@ ddbh3_grid_path_cells <- function(
 
   # 1. Build parameters string
   if (isTRUE(nested)) {
-    built_fun <- glue::glue("h3_grid_path_cells({h3start}, {h3end})")
+    built_fun <- glue::glue("h3_grid_path_cells({duckspatial:::sql_ident(h3start)}, {duckspatial:::sql_ident(h3end)})")
   } else {
-    built_fun <- glue::glue("unnest(h3_grid_path_cells({h3start}, {h3end}))")
+    built_fun <- glue::glue("unnest(h3_grid_path_cells({duckspatial:::sql_ident(h3start)}, {duckspatial:::sql_ident(h3end)}))")
   }
 
   # 2. Pass to template
@@ -316,8 +326,7 @@ ddbh3_grid_path_cells <- function(
     new_column = new_column,
     overwrite = overwrite,
     quiet = quiet,
-    fun = built_fun,
-    base_fun = glue::glue("h3_grid_path_cells(x, y)")
+    fun = built_fun
   ) 
 }
 
@@ -347,7 +356,7 @@ ddbh3_grid_path_cells <- function(
 #' ## Load packages
 #' library(duckh3)
 #' library(duckspatial)
-#' ddbh3_default_conn()
+#' ddbh3_default_conn(threads = 1)
 #' 
 #' ## Create a data frame with the start and end of the path
 #' h3_tbl <- data.frame(
@@ -379,7 +388,7 @@ ddbh3_grid_distance <- function(
   duckspatial:::assert_character_scalar(new_column, "new_column")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_grid_distance({h3start}, {h3end})")
+  built_fun <- glue::glue("h3_grid_distance({duckspatial:::sql_ident(h3start)}, {duckspatial:::sql_ident(h3end)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -390,8 +399,7 @@ ddbh3_grid_distance <- function(
     new_column = new_column,
     overwrite = overwrite,
     quiet = quiet,
-    fun = built_fun,
-    base_fun = glue::glue("h3_grid_distance(x, y)")
+    fun = built_fun
   ) 
 }
 
@@ -456,7 +464,7 @@ ddbh3_is_neighbor <- function(
 
   # 1. Build parameters string
   built_fun <- glue::glue(
-    "h3_are_neighbor_cells({quote_ident(h3start)}, {quote_ident(h3end)})"
+    "h3_are_neighbor_cells({duckspatial:::sql_ident(h3start)}, {duckspatial:::sql_ident(h3end)})"
   )
 
   # 2. Pass to template

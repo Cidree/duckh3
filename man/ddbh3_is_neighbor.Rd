@@ -37,13 +37,15 @@ of the path}
 \item{new_column}{Character. Name of the new column to be created.
 Defaults to \code{"isneighbor"}.}
 
-\item{conn}{A connection object to a DuckDB database. If \code{NULL}, the function
-runs on a temporary DuckDB database.}
+\item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
+table name. If \code{NULL} (the default), the connection of a lazy input
+(\code{tbl_lazy} or \code{duckspatial_df}) is used when there is one; otherwise
+the default connection from \code{\link[=ddbh3_default_conn]{ddbh3_default_conn()}} is used.}
 
-\item{name}{A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If \code{NULL} (the default), the function returns the result as an
-\code{sf} object}
+\item{name}{A character string of length one specifying the name of the table
+to create in \code{conn}. Use \code{"schema.table"} to create it in a schema
+other than \code{main}. If \code{NULL} (the default), no table is written and the
+result is returned as described in the Value section.}
 
 \item{mode}{Character. Controls the return type. Options:
 \itemize{
@@ -73,8 +75,10 @@ and the function adds a column. \code{mode} is ignored in this case.}
 \item{\code{sf}}{If the output has geometry and \code{mode = "sf"}.}
 \item{\code{TRUE} (invisibly)}{If \code{name} is provided, a table is created in the connection
 and \code{TRUE} is returned invisibly.}
-\item{vector}{If \code{x} is a character vector and \code{conn = NULL}, the function operates
-in vectorized mode, returning a vector of the same length as \code{x}.}
+\item{vector}{If \code{x} is a vector of indexes (character, or \code{bit64::integer64})
+and \code{conn = NULL}, the function operates in vectorized mode, returning a
+vector (or a list, for functions returning several cells per index) of the
+same length as \code{x}. Not every function has a vectorized mode.}
 }
 }
 \description{

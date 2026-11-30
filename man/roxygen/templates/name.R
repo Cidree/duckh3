@@ -1,4 +1,4 @@
-#' @param name A character string of length one specifying the name of the table,
-#'        or a character string of length two specifying the schema and table
-#'        names. If `NULL` (the default), the function returns the result as an
-#'        \code{sf} object
+#' @param name A character string of length one specifying the name of the table
+#'        to create in `conn`. Use `"schema.table"` to create it in a schema
+#'        other than `main`. If `NULL` (the default), no table is written and the
+#'        result is returned as described in the Value section.

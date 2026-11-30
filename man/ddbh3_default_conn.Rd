@@ -12,7 +12,9 @@ Default is TRUE.}
 
 \item{upgrade_h3}{Logical. If TRUE, will attempt to upgrade the h3 extension}
 
-\item{...}{Additional parameters to pass to \code{\link[duckspatial:ddbs_create_conn]{duckspatial::ddbs_create_conn()}}}
+\item{...}{Additional parameters to pass to \code{\link[duckspatial:ddbs_create_conn]{duckspatial::ddbs_create_conn()}}
+(e.g. \code{threads}). If a default connection already exists, \code{threads} and
+\code{memory_limit_gb} are applied to it, and the rest are ignored with a warning.}
 }
 \value{
 Invisibly, the default \code{duckdb_connection}
@@ -21,6 +23,17 @@ Invisibly, the default \code{duckdb_connection}
 Setup the default connection with h3 and spatial extensions installed and loaded.
 It will be used internally by the package functions if no other connection is provided
 }
+\details{
+The default connection is shared with \code{duckspatial} (it is stored in
+\code{options("duckspatial_conn")}). It always uses \code{bigint = "integer64"}, so
+H3 indexes stored as \code{UBIGINT} are not rounded: if \code{duckspatial} already
+created a default connection with \code{bigint = "numeric"}, it is replaced with
+a warning.
+}
 \examples{
-# Get or create default connection
+## Get or create the default connection
+conn <- ddbh3_default_conn(threads = 1)
+
+## Calling it again returns the same connection
+identical(conn, ddbh3_default_conn())
 }

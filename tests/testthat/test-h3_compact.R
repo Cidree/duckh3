@@ -374,3 +374,17 @@ describe("ddbh3_uncompact() errors", {
   })
 
 })
+
+
+# Regressions (review, Nov 2026) ------------------------------------------------
+
+testthat::describe("ddbh3_compact() regressions", {
+
+  testthat::it("errors when new_column is one of the `by` columns", {
+    expect_error(
+      ddbh3_compact(data.frame(h3compact = "a", h3string = "87283472bffffff"), by = "h3compact"),
+      "new_column"
+    )
+  })
+
+})

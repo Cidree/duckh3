@@ -133,7 +133,7 @@ ddbh3_h3_to_edge <- function(
 
   # 1. Build parameters string
   built_fun <- glue::glue(
-    "h3_cells_to_directed_edge({quote_ident(h3start)}, {quote_ident(h3end)})"
+    "h3_cells_to_directed_edge({duckspatial:::sql_ident(h3start)}, {duckspatial:::sql_ident(h3end)})"
   )
 
   # 2. Pass to template
@@ -172,7 +172,7 @@ ddbh3_h3_to_edges <- function(
   duckspatial:::assert_logic(nested, "nested")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_origin_to_directed_edges({quote_ident(h3)})")
+  built_fun <- glue::glue("h3_origin_to_directed_edges({duckspatial:::sql_ident(h3)})")
   if (!isTRUE(nested)) built_fun <- glue::glue("UNNEST({built_fun})")
 
   # 2. Pass to template
@@ -210,7 +210,7 @@ ddbh3_edge_to_origin <- function(
   duckspatial:::assert_character_scalar(h3edge, "h3edge")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_get_directed_edge_origin({quote_ident(h3edge)})")
+  built_fun <- glue::glue("h3_get_directed_edge_origin({duckspatial:::sql_ident(h3edge)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -248,7 +248,7 @@ ddbh3_edge_to_destination <- function(
   duckspatial:::assert_character_scalar(h3edge, "h3edge")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_get_directed_edge_destination({quote_ident(h3edge)})")
+  built_fun <- glue::glue("h3_get_directed_edge_destination({duckspatial:::sql_ident(h3edge)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -288,7 +288,7 @@ ddbh3_edge_to_h3 <- function(
   duckspatial:::assert_logic(nested, "nested")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_directed_edge_to_cells({quote_ident(h3edge)})")
+  built_fun <- glue::glue("h3_directed_edge_to_cells({duckspatial:::sql_ident(h3edge)})")
   if (!isTRUE(nested)) built_fun <- glue::glue("UNNEST({built_fun})")
 
   # 2. Pass to template
@@ -327,7 +327,7 @@ ddbh3_reverse_edge <- function(
   duckspatial:::assert_character_scalar(h3edge, "h3edge")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_reverse_directed_edge({quote_ident(h3edge)})")
+  built_fun <- glue::glue("h3_reverse_directed_edge({duckspatial:::sql_ident(h3edge)})")
 
   # 2. Pass to template
   template_h3_base(
@@ -367,7 +367,7 @@ ddbh3_get_edge_length <- function(
   assert_unit(unit, c("m", "km", "rads"))
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_edge_length({quote_ident(h3edge)}, '{unit}')")
+  built_fun <- glue::glue("h3_edge_length({duckspatial:::sql_ident(h3edge)}, '{unit}')")
 
   # 2. Pass to template
   template_h3_base(
@@ -402,7 +402,7 @@ ddbh3_edge_to_spatial <- function(
 
   # 0. Handle function-specific errors
   duckspatial:::assert_character_scalar(h3edge, "h3edge")
-  if (check_nested_column(x, h3edge)) {
+  if (check_nested_column(x, h3edge, conn)) {
     cli::cli_abort(c(
       "The column {.val {h3edge}} is nested.",
       "i" = "Use {.code nested = FALSE} when creating the edges."
@@ -410,7 +410,7 @@ ddbh3_edge_to_spatial <- function(
   }
 
   # 1. Build parameters string
-  built_fun <- build_edge_line(quote_ident(h3edge))
+  built_fun <- build_edge_line(duckspatial:::sql_ident(h3edge))
 
   # 2. Pass to template
   template_h3_to_spatial(

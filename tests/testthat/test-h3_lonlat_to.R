@@ -652,3 +652,17 @@ testthat::describe("duckh3 connections set the axis order needed by DuckDB v2.0"
   })
 
 })
+
+
+# Regressions (review, Nov 2026) ------------------------------------------------
+
+testthat::describe("ddbh3_lonlat_to_h3() regressions", {
+
+  testthat::it("requires a single h3_format", {
+    expect_error(
+      ddbh3_lonlat_to_h3(data.frame(lon = 1, lat = 1), h3_format = c("string", "bigint")),
+      "h3_format"
+    )
+  })
+
+})

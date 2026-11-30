@@ -72,13 +72,15 @@ ddbh3_lines_to_h3(
 \item{resolution}{A number specifying the resolution level of the H3
 string (between 0 and 15)}
 
-\item{conn}{A connection object to a DuckDB database. If \code{NULL}, the function
-runs on a temporary DuckDB database.}
+\item{conn}{A connection object to a DuckDB database. Required when \code{x} is a
+table name. If \code{NULL} (the default), the connection of a lazy input
+(\code{tbl_lazy} or \code{duckspatial_df}) is used when there is one; otherwise
+the default connection from \code{\link[=ddbh3_default_conn]{ddbh3_default_conn()}} is used.}
 
-\item{name}{A character string of length one specifying the name of the table,
-or a character string of length two specifying the schema and table
-names. If \code{NULL} (the default), the function returns the result as an
-\code{sf} object}
+\item{name}{A character string of length one specifying the name of the table
+to create in \code{conn}. Use \code{"schema.table"} to create it in a schema
+other than \code{main}. If \code{NULL} (the default), no table is written and the
+result is returned as described in the Value section.}
 
 \item{mode}{Character. Controls the return type. Options:
 \itemize{
@@ -107,9 +109,8 @@ native polyfill: candidate cells are found by buffering the line, and the
 result is trimmed back to the exact intersecting set. Larger values are
 safer (slower) but never change correctness.}
 
-\item{new_column}{Name of the new column to create on the input data. If NULL,
-the function will return a vector with the result. If the input already has a
-column with this name, it is replaced by the result}
+\item{new_column}{Name of the new column to create on the input data. If the
+input already has a column with this name, it is replaced by the result}
 
 \item{h3_format}{Character. Output format for the H3 cell indexes stored
 in \code{new_column}. Either \code{"string"} (default) or \code{"bigint"}. Only used in
@@ -127,8 +128,10 @@ and the function adds a column. \code{mode} is ignored in this case.}
 \item{\code{sf}}{If the output has geometry and \code{mode = "sf"}.}
 \item{\code{TRUE} (invisibly)}{If \code{name} is provided, a table is created in the connection
 and \code{TRUE} is returned invisibly.}
-\item{vector}{If \code{x} is a character vector and \code{conn = NULL}, the function operates
-in vectorized mode, returning a vector of the same length as \code{x}.}
+\item{vector}{If \code{x} is a vector of indexes (character, or \code{bit64::integer64})
+and \code{conn = NULL}, the function operates in vectorized mode, returning a
+vector (or a list, for functions returning several cells per index) of the
+same length as \code{x}. Not every function has a vectorized mode.}
 }
 }
 \description{
@@ -153,7 +156,9 @@ cells are included. Lines have no native polyfill: a buffer is built
 around the line (sized from one cell's footprint in degrees, so it stays
 latitude-correct), the buffer is polyfilled, and the candidate cells are
 trimmed back to the exact intersecting set with \code{ST_Intersects} against
-the original line.
+the original line. For lines, \code{containment} is therefore applied to the
+buffer, not to the line itself: \code{"full"} or \code{"center"} only keep cells
+fully inside, or centred in, the buffer, and still intersecting the line.
 }
 \examples{
 \donttest{

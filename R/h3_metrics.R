@@ -72,7 +72,7 @@ ddbh3_get_area <- function(
   assert_unit(unit, c("m^2", "km^2", "rads^2"))
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_cell_area({quote_ident(h3)}, '{unit}')")
+  built_fun <- glue::glue("h3_cell_area({duckspatial:::sql_ident(h3)}, '{unit}')")
 
   # 2. Pass to template
   template_h3_base(
@@ -172,8 +172,8 @@ ddbh3_great_circle_distance <- function(
   # 1. Build parameters string
   built_fun <- glue::glue(
     "h3_great_circle_distance(",
-    "{quote_ident(lat_start)}, {quote_ident(lon_start)}, ",
-    "{quote_ident(lat_end)}, {quote_ident(lon_end)}, '{unit}')"
+    "{duckspatial:::sql_ident(lat_start)}, {duckspatial:::sql_ident(lon_start)}, ",
+    "{duckspatial:::sql_ident(lat_end)}, {duckspatial:::sql_ident(lon_end)}, '{unit}')"
   )
 
   # 2. Pass to template
