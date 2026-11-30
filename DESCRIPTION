@@ -1,7 +1,7 @@
 Type: Package
 Package: duckh3
 Title: H3 Extension of 'DuckDB'
-Version: 0.2.0.9003
+Version: 0.3.0
 Authors@R: c(
     person(
         "Adrián", "Cidre González", 

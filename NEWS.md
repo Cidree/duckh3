@@ -1,17 +1,14 @@
+# duckh3 0.3.0
 
-# Development version
 
 * New introductory vignette, "Getting started" (`vignette("duckh3")`).
 * Updated the `duckdb` dependency to v2.0.0 See <https://r.duckdb.org/news/index.html#duckdb-200>.
 
 ## BREAKING CHANGES
 
-* `ddbh3_grid_disk()` and `ddbh3_grid_ring()` now use `safe = TRUE` by default, as documented. The unsafe algorithm returns no cells near pentagons, which silently dropped those rows (#29).
-* `resolution` no longer defaults to `8`: it is now required in `ddbh3_lonlat_to_h3()`, `ddbh3_lonlat_to_spatial()`, `ddbh3_get_parent()`, `ddbh3_get_children()`, `ddbh3_get_center_child()`, `ddbh3_get_n_children()`, `ddbh3_get_child_pos()`, `ddbh3_child_pos_to_cell()`, `ddbh3_uncompact()`, `ddbh3_get_hexagon_area_avg()` and `ddbh3_get_hexagon_edge_length_avg()`, as it already was in `ddbh3_points_to_*()`, `ddbh3_polygons_to_*()` and `ddbh3_lines_to_*()`. A fixed default is rarely right for relative operations (e.g. the parent at resolution 8 of a resolution 6 cell is `NA`) (#40).
-* Consistent argument order: `containment` (and `buffer_scale`) now come right after `resolution` in `ddbh3_polygons_to_spatial()` and `ddbh3_lines_to_spatial()`, as in `ddbh3_polygons_to_h3()` and `ddbh3_lines_to_h3()`; and `nested` (and `safe`) come right after `new_column` in every function. Only calls that pass these arguments by position are affected (#40).
-* `ddbh3_child_pos_to_cell()` names the new column `"h3child"` (it was `"h3children"`, although it returns one cell) (#40).
-* `ddbh3_grid_disk_distances()` now returns the grid distance of each cell in a second column (`new_column = c("h3neighbors", "h3distance")`). In vectorized mode and inside `dplyr::mutate()` it returns one list of cells per distance (0 to `k`). Before, the distances were dropped and the result was the same as `ddbh3_grid_disk()` (#41).
-* In vectorized mode, `ddbh3_h3_to_spatial()`, `ddbh3_h3_to_points()` and `ddbh3_edge_to_spatial()` now follow `mode`: they return a `duckspatial_df` (`mode = "duckspatial"`, the default) or an `sf` (`mode = "sf"`), both with the indexes and their geometry in EPSG:4326. Before, they returned a `wk_wkb` vector without CRS (#37).
+* `resolution` no longer defaults to `8`: it is now required in `ddbh3_lonlat_to_h3()`, `ddbh3_lonlat_to_spatial()`, `ddbh3_get_parent()`, `ddbh3_get_children()`, `ddbh3_get_center_child()`, `ddbh3_get_n_children()` and `ddbh3_get_child_pos()`, as it already was in `ddbh3_points_to_*()`, `ddbh3_polygons_to_*()` and `ddbh3_lines_to_*()`. A fixed default is rarely right for relative operations (e.g. the parent at resolution 8 of a resolution 6 cell is `NA`) (#40).
+* Consistent argument order: `containment` (and `buffer_scale`) now come right after `resolution` in `ddbh3_polygons_to_spatial()` and `ddbh3_lines_to_spatial()`, as in `ddbh3_polygons_to_h3()` and `ddbh3_lines_to_h3()`; and `nested` comes right after `new_column` in every function. Only calls that pass these arguments by position are affected (#40).
+* In vectorized mode, `ddbh3_h3_to_spatial()` and `ddbh3_h3_to_points()` now follow `mode`: they return a `duckspatial_df` (`mode = "duckspatial"`, the default) or an `sf` (`mode = "sf"`), both with the indexes and their geometry in EPSG:4326. Before, they returned a `wk_wkb` vector without CRS (#37).
 
 ## BUG FIXES
 
@@ -86,7 +83,7 @@
 
 * `ddbh3_grid_distance()`: get the grid distance between two H3 cells.
 
-* `ddbh3_grid_disk()`, `ddbh3_grid_disk_distances()`, `ddbh3_grid_ring()`: get H3 grid neighborhoods (disks, rings, and distances).
+* `ddbh3_grid_disk()`, `ddbh3_grid_disk_distances()`, `ddbh3_grid_ring()`: get H3 grid neighborhoods (disks, rings, and distances). `ddbh3_grid_disk_distances()` returns the grid distance of each cell in a second column (`new_column = c("h3neighbors", "h3distance")`), and all three use the pentagon-safe algorithm by default (`safe = TRUE`).
 
 * `ddbh3_max_grid_disk_size()`: get the maximum grid disk size for a given distance k.
 
