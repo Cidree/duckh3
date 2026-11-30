@@ -122,7 +122,7 @@ ddbh3_get_parent <- function(
   duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_cell_to_parent({quote_ident(h3)}, {resolution})")
+  built_fun <- glue::glue("h3_cell_to_parent({duckspatial:::sql_ident(h3)}, {resolution})")
 
   # 2. Pass to template
   template_h3_base(
@@ -166,9 +166,9 @@ ddbh3_get_children <- function(
 
   # 1. Build parameters string
   if (isTRUE(nested)) {
-    built_fun <- glue::glue("h3_cell_to_children({quote_ident(h3)}, {resolution})")
+    built_fun <- glue::glue("h3_cell_to_children({duckspatial:::sql_ident(h3)}, {resolution})")
   } else {
-    built_fun <- glue::glue("UNNEST(h3_cell_to_children({quote_ident(h3)}, {resolution}))")
+    built_fun <- glue::glue("UNNEST(h3_cell_to_children({duckspatial:::sql_ident(h3)}, {resolution}))")
   }
 
   # 2. Pass to template
@@ -210,7 +210,7 @@ ddbh3_get_n_children <- function(
   duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_cell_to_children_size({quote_ident(h3)}, {resolution})")
+  built_fun <- glue::glue("h3_cell_to_children_size({duckspatial:::sql_ident(h3)}, {resolution})")
 
   # 2. Pass to template
   template_h3_base(
@@ -251,7 +251,7 @@ ddbh3_get_center_child <- function(
   duckspatial:::assert_numeric_interval(resolution, 0, 15, "resolution")
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_cell_to_center_child({quote_ident(h3)}, {resolution})")
+  built_fun <- glue::glue("h3_cell_to_center_child({duckspatial:::sql_ident(h3)}, {resolution})")
 
   # 2. Pass to template
   template_h3_base(
@@ -342,9 +342,9 @@ ddbh3_get_icosahedron_faces <- function(
 
   # 1. Build parameters string  
   if (isTRUE(nested)) {
-    built_fun <- glue::glue("h3_get_icosahedron_faces({quote_ident(h3)})")
+    built_fun <- glue::glue("h3_get_icosahedron_faces({duckspatial:::sql_ident(h3)})")
   } else {
-    built_fun <- glue::glue("UNNEST(h3_get_icosahedron_faces({quote_ident(h3)}))")
+    built_fun <- glue::glue("UNNEST(h3_get_icosahedron_faces({duckspatial:::sql_ident(h3)}))")
   }
 
   # 2. Pass to template
@@ -425,7 +425,7 @@ ddbh3_get_child_pos <- function(
 
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_cell_to_child_pos({quote_ident(h3)}, {resolution})")
+  built_fun <- glue::glue("h3_cell_to_child_pos({duckspatial:::sql_ident(h3)}, {resolution})")
 
 
   # 2. Pass to template
@@ -451,8 +451,9 @@ ddbh3_get_child_pos <- function(
 #' specified child resolution.
 #'
 #' @template x
-#' @param child_pos Numeric. Column name containing the child position index.
-#' @param parent Character. Column name containing the parent H3 cell index.
+#' @param child_pos Character. Name of the column containing the child position
+#'   (a whole number, as returned by [ddbh3_get_child_pos()]).
+#' @param parent Character. Name of the column containing the parent H3 cell.
 #' @template resolution
 #' @template new_column
 #' @template conn_null
@@ -463,6 +464,22 @@ ddbh3_get_child_pos <- function(
 #'
 #' @template returns_tbl
 #' @export
+#'
+#' @examples
+#' ## Load needed packages
+#' library(duckh3)
+#'
+#' ## Setup the default connection with h3 and spatial extensions
+#' ## This is a mandatory step to use duckh3 functions
+#' ddbh3_default_conn(threads = 1)
+#'
+#' ## Position of a resolution 8 cell within its resolution 6 parent
+#' cells_tbl <- data.frame(h3string = "88283470a1fffff") |>
+#'   ddbh3_get_child_pos(resolution = 6) |>
+#'   ddbh3_get_parent(resolution = 6)
+#'
+#' ## Back to the resolution 8 cell from the parent and the position
+#' ddbh3_child_pos_to_cell(cells_tbl, parent = "h3parent", resolution = 8)
 ddbh3_child_pos_to_cell <- function(
     x,
     child_pos = "h3child_pos",
@@ -488,12 +505,12 @@ ddbh3_child_pos_to_cell <- function(
   # 1. Build parameters string
   ## cast doubles (R's default numeric) to BIGINT, but error on fractional
   ## positions instead of silently rounding them
-  child_pos_q <- quote_ident(child_pos)
+  child_pos_q <- duckspatial:::sql_ident(child_pos)
   child_pos_int <- glue::glue(
     "CAST(CASE WHEN {child_pos_q} = TRUNC({child_pos_q}) THEN {child_pos_q} ",
     "ELSE error('child_pos must be a whole number') END AS BIGINT)"
   )
-  built_fun <- glue::glue("h3_child_pos_to_cell({child_pos_int}, {quote_ident(parent)}, {resolution})")
+  built_fun <- glue::glue("h3_child_pos_to_cell({child_pos_int}, {duckspatial:::sql_ident(parent)}, {resolution})")
 
 
   # 2. Pass to template
@@ -505,8 +522,7 @@ ddbh3_child_pos_to_cell <- function(
     new_column = new_column,
     overwrite = overwrite,
     quiet = quiet,
-    fun = built_fun,
-    base_fun = glue::glue("h3_child_pos_to_cell(x, y, {resolution})")
+    fun = built_fun
   ) 
 
 }
@@ -569,7 +585,7 @@ ddbh3_get_base_cell_number <- function(
 
 
   # 1. Build parameters string
-  built_fun <- glue::glue("h3_get_base_cell_number({h3})")
+  built_fun <- glue::glue("h3_get_base_cell_number({duckspatial:::sql_ident(h3)})")
 
 
   # 2. Pass to template
@@ -715,6 +731,10 @@ ddbh3_compact <- function(
   if (!is.null(by) && (!is.character(by) || length(by) == 0 || anyNA(by))) {
     cli::cli_abort("{.arg by} must be a character vector with column names.")
   }
+  duckspatial:::assert_character_scalar(new_column, "new_column")
+  if (tolower(new_column) %in% tolower(by)) {
+    cli::cli_abort("{.arg new_column} ({.val {new_column}}) cannot be one of the {.arg by} columns.")
+  }
 
   # 1. Vectorized mode: compact the whole vector
   if (is.null(conn) && (is.character(x) || is.numeric(x))) {
@@ -728,24 +748,24 @@ ddbh3_compact <- function(
   # 2. Build the aggregation query
   is_nested <- check_nested_column(x, h3, conn)
   cells     <- if (is_nested) {
-    glue::glue("list_distinct(flatten(list({quote_ident(h3)})))")
+    glue::glue("list_distinct(flatten(list({duckspatial:::sql_ident(h3)})))")
   } else {
-    glue::glue("list_distinct(list({quote_ident(h3)}))")
+    glue::glue("list_distinct(list({duckspatial:::sql_ident(h3)}))")
   }
   compact_expr <- glue::glue("h3_compact_cells({cells})")
 
-  by_select <- if (is.null(by)) "" else paste0(paste(quote_ident(by), collapse = ", "), ", ")
-  by_group  <- if (is.null(by)) "" else glue::glue("GROUP BY {paste(quote_ident(by), collapse = ', ')}")
+  by_select <- if (is.null(by)) "" else paste0(paste(duckspatial:::sql_ident(by), collapse = ", "), ", ")
+  by_group  <- if (is.null(by)) "" else glue::glue("GROUP BY {paste(duckspatial:::sql_ident(by), collapse = ', ')}")
 
   build_query <- function(query_name) {
     agg_query <- glue::glue("
-      SELECT {by_select}{compact_expr} AS {quote_ident(new_column)}
+      SELECT {by_select}{compact_expr} AS {duckspatial:::sql_ident(new_column)}
       FROM {query_name}
       {by_group}
     ")
     if (isTRUE(nested)) return(agg_query)
     glue::glue("
-      SELECT * REPLACE (UNNEST({quote_ident(new_column)}) AS {quote_ident(new_column)})
+      SELECT * REPLACE (UNNEST({duckspatial:::sql_ident(new_column)}) AS {duckspatial:::sql_ident(new_column)})
       FROM ({agg_query})
     ")
   }
@@ -800,9 +820,9 @@ ddbh3_uncompact <- function(
 
   # 2. Build parameters string (a single cell is wrapped in a list)
   cells <- if (check_nested_column(x, h3, conn)) {
-    quote_ident(h3)
+    duckspatial:::sql_ident(h3)
   } else {
-    glue::glue("[{quote_ident(h3)}]")
+    glue::glue("[{duckspatial:::sql_ident(h3)}]")
   }
   built_fun <- glue::glue("h3_uncompact_cells({cells}, {resolution})")
   if (!isTRUE(nested)) built_fun <- glue::glue("UNNEST({built_fun})")
